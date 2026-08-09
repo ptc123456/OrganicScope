@@ -24,18 +24,36 @@ def _clean(value, limit: int) -> str:
     return " ".join(value.split())[:limit]
 
 
+def _bounded_clean(value, limit: int) -> str:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError("Assessment field must be text")
+    normalized = " ".join(value.split())
+    if len(normalized) > limit:
+        raise ValueError("Assessment field exceeds its maximum length")
+    return normalized
+
+
 def _upper_enum(value, allowed: tuple[str, ...]) -> str:
-    normalized = _clean(value, 64).upper()
-    return normalized if normalized in allowed else ""
+    normalized = _bounded_clean(value, 64).upper()
+    if normalized and normalized not in allowed:
+        raise ValueError("Assessment field contains an unsupported value")
+    return normalized
 
 
 def _fingerprint(fields: dict[str, str]) -> str:
-    canonical = json.dumps(fields, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        fields, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _canonical_date(value) -> str:
-    text = _clean(value, 80)
+    text = _bounded_clean(value, 80)
+    if not text:
+        return ""
+    candidates = []
     for token in text.replace(",", " ").split():
         candidate = token.strip(".()[]")
         if len(candidate) != 10:
@@ -46,11 +64,17 @@ def _canonical_date(value) -> str:
             month, day, year = candidate.split("/")
         else:
             continue
-        if year.isdigit() and month.isdigit() and day.isdigit():
-            try:
-                return date(int(year), int(month), int(day)).isoformat()
-            except ValueError:
-                continue
+        candidates.append((year, month, day))
+    if len(candidates) != 1:
+        if len(candidates) > 1:
+            raise ValueError("Assessment date field contains multiple dates")
+        return ""
+    year, month, day = candidates[0]
+    if year.isdigit() and month.isdigit() and day.isdigit():
+        try:
+            return date(int(year), int(month), int(day)).isoformat()
+        except ValueError:
+            return ""
     return ""
 
 
@@ -125,9 +149,15 @@ def _normalize_assessment(
 
     listing_url = str(listing["listing_url"])
     nop_id = str(listing["nop_id"])
-    reported_nop_id = _clean(raw.get("nop_id"), 10)
-    operation_status = _clean(raw.get("operation_status"), 80).upper()
-    scope_status = _clean(raw.get("scope_status"), 80).upper()
+    reported_nop_id = _bounded_clean(raw.get("nop_id"), 10)
+    if (
+        len(reported_nop_id) != 10
+        or not _is_decimal(reported_nop_id)
+        or reported_nop_id != nop_id
+    ):
+        raise ValueError("Assessment NOP ID must exactly match the requested record")
+    operation_status = _bounded_clean(raw.get("operation_status"), 80).upper()
+    scope_status = _bounded_clean(raw.get("scope_status"), 80).upper()
     identity_match = _upper_enum(
         raw.get("identity_match"), ("MATCH", "MISMATCH", "AMBIGUOUS")
     )
@@ -144,7 +174,7 @@ def _normalize_assessment(
         "operation_status_effective_date": _canonical_date(
             raw.get("operation_status_effective_date")
         ),
-        "scope_name": _clean(raw.get("scope_name"), 120).upper(),
+        "scope_name": _bounded_clean(raw.get("scope_name"), 120).upper(),
         "scope_status": scope_status,
         "scope_effective_date": _canonical_date(raw.get("scope_effective_date")),
         "official_revision": _canonical_date(raw.get("official_revision")),
@@ -165,8 +195,9 @@ def _normalize_assessment(
         assessment["identity_match"],
         assessment["product_mapping"],
     )
+    if not isinstance(raw.get("evidence_complete"), bool):
+        raise ValueError("Assessment completeness must be boolean")
     complete = raw.get("evidence_complete") is True and all(required)
-    complete = complete and reported_nop_id == nop_id
     assessment["evidence_complete"] = complete
 
     if operation_status and operation_status != "CERTIFIED":
@@ -381,7 +412,10 @@ class OrganicScope(gl.Contract):
         def validator_fn(leader_result):
             if not isinstance(leader_result, gl.vm.Return):
                 return False
-            validator_assessment = leader_fn()
+            try:
+                validator_assessment = leader_fn()
+            except Exception:
+                return False
             return _consensus_projection(
                 leader_result.calldata
             ) == _consensus_projection(validator_assessment)

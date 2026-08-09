@@ -100,7 +100,6 @@ def test_supported_registration_and_reads(direct_vm, direct_deploy):
         ({"product_mapping": "MISMATCH"}, "SCOPE_OR_PRODUCT_MISMATCH"),
         ({"product_mapping": "AMBIGUOUS"}, "PRODUCT_MAPPING_AMBIGUOUS"),
         ({"official_revision": "", "evidence_complete": False}, "UNRESOLVED"),
-        ({"nop_id": "0000000000"}, "UNRESOLVED"),
     ],
 )
 def test_fail_closed_outcomes(direct_vm, direct_deploy, overrides, expected):
@@ -200,6 +199,31 @@ def test_claim_fingerprint_preserves_material_punctuation(direct_vm, direct_depl
     second = json.loads(contract.get_listing(2))["claim_fingerprint"]
 
     assert first != second
+
+
+def test_claim_fingerprint_uses_utf8_for_non_ascii_claim_fields(
+    direct_vm, direct_deploy
+):
+    contract = deploy(direct_vm, direct_deploy)
+    register(contract, seller_name="Café Organic")
+    listing = json.loads(contract.get_listing(1))
+    expected_facts = {
+        "listing_url": LISTING_URL,
+        "seller_name": "Café Organic",
+        "product_name": PRODUCT_NAME,
+        "sku_variant": SKU_VARIANT,
+        "organic_claim": ORGANIC_CLAIM,
+    }
+    expected = hashlib.sha256(
+        json.dumps(
+            expected_facts,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode()
+    ).hexdigest()
+
+    assert listing["claim_fingerprint"] == expected
 
 
 def test_unchanged_reassessment_is_a_successful_noop(direct_vm, direct_deploy):
@@ -312,6 +336,47 @@ def test_validator_rejects_conflicting_consequence(
     register(contract)
     direct_vm.clear_mocks()
     register_mocks(direct_vm, extracted(**{field: validator_value}))
+
+    assert direct_vm.run_validator() is False
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"nop_id": NOP_ID + "ATTACK"},
+        {"nop_id": "0000000000"},
+        {"operation_status": "C" * 81},
+        {"scope_name": "H" * 121},
+        {"operation_status_effective_date": "2022-02-14 2025-01-01"},
+        {"evidence_complete": "true"},
+    ],
+)
+def test_malformed_consequence_never_writes(
+    direct_vm, direct_deploy, overrides
+):
+    contract = deploy(direct_vm, direct_deploy, extracted(**overrides))
+
+    with pytest.raises(Exception):
+        register(contract)
+
+    assert contract.get_total_listings() == 0
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"nop_id": NOP_ID + "ATTACK"},
+        {"scope_name": "Handling" + "X" * 120},
+        {"scope_effective_date": "2022-07-15 2026-01-01"},
+    ],
+)
+def test_validator_rejects_malformed_consequence_projection(
+    direct_vm, direct_deploy, overrides
+):
+    contract = deploy(direct_vm, direct_deploy)
+    register(contract)
+    direct_vm.clear_mocks()
+    register_mocks(direct_vm, extracted(**overrides))
 
     assert direct_vm.run_validator() is False
 

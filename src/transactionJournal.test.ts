@@ -132,9 +132,20 @@ describe("transaction journal", () => {
     expect(loadPendingTransaction()).toBeNull();
   });
 
-  it("retains unresolved transaction statuses", () => {
+  it.each(["COMMITTING", "UNDETERMINED", "LEADER_TIMEOUT", "VALIDATORS_TIMEOUT"])(
+    "retains unresolved transaction status %s",
+    (status) => {
+      savePendingTransaction(pending);
+      expect(isFinalizedOrThrowTerminal(status)).toBe(false);
+      expect(loadPendingTransaction()).toEqual(pending);
+    },
+  );
+
+  it("retains an undetermined hash through later pending and finalized transitions", () => {
     savePendingTransaction(pending);
-    expect(isFinalizedOrThrowTerminal("COMMITTING")).toBe(false);
+    expect(isFinalizedOrThrowTerminal("UNDETERMINED")).toBe(false);
+    expect(isFinalizedOrThrowTerminal("PENDING")).toBe(false);
+    expect(isFinalizedOrThrowTerminal("FINALIZED")).toBe(true);
     expect(loadPendingTransaction()).toEqual(pending);
   });
 });

@@ -2,12 +2,12 @@
 
 ## PRE_DEPLOY remediation candidate
 
-- Deployable source commit: `406ef30d13d2620aa7caf0cabdc87d06925e65ce`
-- Reviewed code commit: `406ef30d13d2620aa7caf0cabdc87d06925e65ce`
-- Hash input: UTF-8 bytes emitted by `git show 406ef30d13d2620aa7caf0cabdc87d06925e65ce:contracts/organic_scope.py`
-- Contract SHA-256: `6e8e0e9a8638c97a2e4c22d9c19813f4b1c4138803efe6a6b30154f877512678`
+- Deployable source commit: `PENDING_SOURCE_COMMIT`
+- Reviewed code commit: `PENDING_SOURCE_COMMIT`
+- Hash input: UTF-8 bytes emitted by `git show PENDING_SOURCE_COMMIT:contracts/organic_scope.py`
+- Contract SHA-256: `PENDING_SOURCE_HASH`
 - Private candidate specification: `SPECIFICATION.md`
-- Specification SHA-256: `9f9f03f4dc9ee9fb8211fbfcc8d1b54a6d0fee67d22cd38de48c8e8fada0af25`
+- Specification SHA-256: `PENDING_SPECIFICATION_HASH`
 - Network: Studionet, chain ID `61999`
 - Deployment classification: `INTENTIONALLY_FROZEN`; upgrader: none
 - Selected self-deployment wallet: `0x277bf20771129ae224042d23b0311c1ac5a9ac1b`
@@ -16,11 +16,11 @@ This package requires fresh exact-revision PRE_DEPLOY approval and a fresh user 
 
 ## Reproducible checks
 
-- WSL Direct Mode: `70 passed`
-- GenVM lint/validation: passed; `8` methods, `6` view methods, `2` write methods, zero constructor arguments; informational newer-runner notice only
-- Frontend tests: `4` files, `29` tests passed
-- TypeScript/Vite production build: passed; documented non-blocking SDK chunk-size warning only
-- Dependency and diff integrity: WSL `pip check`, `npm ls`, and `git diff --check` passed
+- WSL Direct Mode: `PENDING_FINAL_RESULT`
+- GenVM lint/validation: `PENDING_FINAL_RESULT`
+- Frontend tests: `PENDING_FINAL_RESULT`
+- TypeScript/Vite production build: `PENDING_FINAL_RESULT`
+- Dependency and diff integrity: `PENDING_FINAL_RESULT`
 
 ## Remediation controls
 
@@ -28,16 +28,17 @@ This package requires fresh exact-revision PRE_DEPLOY approval and a fresh user 
 | --- | --- |
 | Live failure classification | Diagnostic registration `0xa76864349be4c241e5a76437aa79d286e0b2a67fdcac430882ac6f90b24fe0e6` ended `CANCELED` with `max_recovery_cycles_exceeded` and recovery count `3`. Independent Explorer RPC readback returned `get_total_listings() == 0`. It is failed diagnostic evidence, never a successful proof. |
 | Frozen claim authority | Registration now requires seller/brand, product, optional SKU/variant, and exact organic claim. These caller values are stored as untrusted assertions and bound by a deterministic full-length claim fingerprint with punctuation preserved. Validators, not the caller, derive identity and product-mapping decisions from the public sources. |
-| Consensus stability | Each validator independently renders both sources and performs one extraction. Consensus compares only claim fingerprint, status/date/scope/revision fields, identity relation, product mapping, completeness, outcome, and deterministic decision/history fingerprints. Raw operation/certifier/title wording and explanation cannot affect the on-chain consequence. Tests accept live-style `Wildly Organic, LLC` / `Wildly Organic LLC` and certifier-code presentation drift while rejecting every consequence-field conflict. |
+| Consensus stability | Each validator independently renders both sources and performs one extraction. Consensus compares only claim fingerprint, status/date/scope/revision fields, identity relation, product mapping, completeness, outcome, and deterministic decision/history fingerprints. Consequential fields are rejected before truncation; the reported NOP ID must exactly match; conflicting multi-date fields abort. No-write and validator-disagreement regressions cover the prior projection collisions. |
 | Source readiness | The listing keeps no fixed wait. The dynamic USDA profile restores a five-second post-load margin that previously rendered successfully. There is still only one LLM call per validator and no comparative second LLM. Live latency and agreement remain POST_DEPLOY_TEST requirements. |
 | History stability | The model no longer chooses `history_relation`. The contract deterministically derives `INITIAL`, `UNCHANGED`, `MATERIAL_CHANGE`, or `AMBIGUOUS` from completeness and the exact decision fingerprint. Unchanged evidence is a successful no-op; changed or incomplete evidence appends. |
 | No unbound identity state | Model-emitted title, brand, SKU, claim, operation, certifier, and product-summary strings are discarded by normalization. The only stored listing identity is the caller-frozen claim, and the LLM cannot replace it. |
 | Public URL boundary | DNS labels remain explicit ASCII; Unicode numeric aliases, private/loopback/link-local literals, legacy numeric aliases, credentials, forbidden fragments, invalid local suffixes, zero ports, and ports above 65535 fail before nondeterministic execution and leave zero state. |
-| NOP/date boundary | NOP ID accepts exactly ten ASCII digits. Calendar normalization rejects invalid months, days, month lengths, and non-leap-year February 29; missing canonical dates make evidence incomplete. |
+| NOP/date boundary | Caller and reported NOP IDs require the same exact ten ASCII digits. Calendar normalization rejects invalid dates and refuses fields containing multiple date candidates; malformed leader output cannot write state. |
 | Independent judgment | Validators refetch both sources and independently derive all state-changing fields. This is official partial-field matching, not schema-only acceptance of the leader. A well-formed leader answer with a conflicting status, date, scope, revision, identity relation, mapping, or completeness flag is rejected. |
 | Transaction intent | The browser journal binds hash, Studionet chain ID, exact contract, wallet, method, and the full frozen-claim/reassessment intent. It is written before polling and exposed immediately through the canonical Explorer transaction route. |
-| Registration return binding | Successful registration decodes the new listing ID only from the successful leader receipt, rejects validator/failure/rollback/malformed results, and verifies that exact record plus every frozen-claim field before reporting success. It never infers the caller's record from the aggregate counter. |
-| Finality and recovery | Manual bounded polling treats terminal cancellation/timeouts as failure, retains unresolved RPC/finality journals, and requires `FINALIZED`, validator agreement, successful execution, and authoritative readback before clearing successful state. Registration readback matches every frozen-claim field; reassessment accepts only an exact no-op or one append. |
+| Registration return binding | Successful registration decodes the new listing ID only from the successful leader receipt and verifies that exact record. Reassessment also binds the leader-returned revision to the exact no-op or one-append state transition. |
+| Authoritative readback | Runtime validators require exact listing/assessment schemas, recompute claim/decision/consensus fingerprints, enforce IDs and revision linkage, reject empty or cross-linked history, derive outcome consistency, and require eligibility to match the current assessment before clearing the journal. |
+| Finality and recovery | Only irreversible cancellation or finalized failure releases a failed journal. `UNDETERMINED`, leader/validator timeouts, RPC uncertainty, and other unresolved states retain it for later `PENDING` or `FINALIZED` reconciliation. Successful state still requires `FINALIZED`, agreement, leader execution success, and authoritative readback. |
 | Wallet lifecycle | Wallet connection opens an explicit provider selector. Account, chain, and disconnect events are handled; the first injected provider is never selected automatically. |
 
 Contract address, replacement deployment transaction, Explorer proof, live consensus, live latency, and replacement-state readback are intentionally absent until POST_DEPLOY_TEST.

@@ -6,11 +6,13 @@ import {
   type Address,
   type Hash,
 } from "genlayer-js/types";
-import type {
-  Assessment,
-  ListingBundle,
-  ListingRecord,
-  TransactionResult,
+import {
+  OUTCOMES,
+  type Outcome,
+  type Assessment,
+  type ListingBundle,
+  type ListingRecord,
+  type TransactionResult,
 } from "./types";
 import type { Eip1193Provider } from "./walletProviders";
 import {
@@ -42,7 +44,7 @@ const readClient = createClient({ chain: studionet });
 
 export type WritePhase = "reconciling" | "signing" | "pending" | "consensus" | "finalized" | "readback";
 
-export function extractReturnedListingId(receipt: unknown): number {
+function extractReturnedInteger(receipt: unknown, allowZero: boolean, label: string): number {
   const consensus = receipt && typeof receipt === "object"
     ? (receipt as { consensus_data?: { leader_receipt?: unknown } }).consensus_data
     : undefined;
@@ -61,14 +63,23 @@ export function extractReturnedListingId(receipt: unknown): number {
     ? resultObject.payload as { readable?: unknown }
     : undefined;
   const readable = payload?.readable;
-  if (resultObject?.status !== "return" || typeof readable !== "string" || !/^[1-9][0-9]*$/.test(readable)) {
-    throw new Error("The finalized registration did not return a valid listing ID.");
+  const pattern = allowZero ? /^(0|[1-9][0-9]*)$/ : /^[1-9][0-9]*$/;
+  if (resultObject?.status !== "return" || typeof readable !== "string" || !pattern.test(readable)) {
+    throw new Error(`The finalized transaction did not return a valid ${label}.`);
   }
   const id = Number(readable);
   if (!Number.isSafeInteger(id)) {
-    throw new Error("The finalized registration returned an unsafe listing ID.");
+    throw new Error(`The finalized transaction returned an unsafe ${label}.`);
   }
   return id;
+}
+
+export function extractReturnedListingId(receipt: unknown): number {
+  return extractReturnedInteger(receipt, false, "listing ID");
+}
+
+export function extractReturnedRevisionIndex(receipt: unknown): number {
+  return extractReturnedInteger(receipt, true, "assessment revision");
 }
 
 async function verifyPendingReadback(
@@ -80,6 +91,10 @@ async function verifyPendingReadback(
     if (!listingId) throw new Error("The reassessment journal has no listing ID.");
     const after = await getAssessmentCount(listingId);
     const changed = didAppendAssessment(pending.expected.before, after);
+    const returnedRevision = extractReturnedRevisionIndex(receipt);
+    if (after < 1 || returnedRevision !== after - 1) {
+      throw new Error("Finalized reassessment returned a revision that does not match state.");
+    }
     await getListingBundle(listingId);
     return { listingId, changed };
   }
@@ -101,7 +116,7 @@ async function verifyPendingReadback(
   if (listingId <= before || after < listingId) {
     throw new Error("Finalized registration has no matching aggregate readback.");
   }
-  const record = await getListing(listingId);
+  const record = (await getListingBundle(listingId)).listing;
   const exact = record.listing_url === listingUrl
     && record.nop_id === nopId
     && record.seller_name === sellerName
@@ -109,7 +124,6 @@ async function verifyPendingReadback(
     && record.sku_variant === skuVariant
     && record.organic_claim === organicClaim;
   if (!exact) throw new Error("Finalized registration returned a listing with different frozen claim data.");
-  await getListingBundle(listingId);
   return { listingId, changed: true };
 }
 
@@ -166,15 +180,274 @@ function requireAddress(): Address {
   return CONTRACT_ADDRESS;
 }
 
-function parseJson<T>(value: unknown, label: string): T {
+function parseJson(value: unknown, label: string): unknown {
   if (typeof value !== "string") {
     throw new Error(`${label} returned an unexpected response.`);
   }
   try {
-    return JSON.parse(value) as T;
+    return JSON.parse(value) as unknown;
   } catch {
     throw new Error(`${label} returned invalid JSON.`);
   }
+}
+
+function asObject(value: unknown, label: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${label} returned an invalid object.`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function requireExactKeys(value: Record<string, unknown>, expected: readonly string[], label: string): void {
+  const actual = Object.keys(value).sort();
+  const required = [...expected].sort();
+  if (actual.length !== required.length || actual.some((key, index) => key !== required[index])) {
+    throw new Error(`${label} returned an unexpected schema.`);
+  }
+}
+
+function boundedString(value: unknown, label: string, min: number, max: number): string {
+  if (typeof value !== "string") {
+    throw new Error(`${label} returned an invalid string.`);
+  }
+  const length = Array.from(value).length;
+  if (length < min || length > max) {
+    throw new Error(`${label} returned an invalid string.`);
+  }
+  return value;
+}
+
+function exactInteger(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`${label} returned an invalid integer.`);
+  }
+  return value;
+}
+
+function validDateOrEmpty(value: unknown, label: string): string {
+  const text = boundedString(value, label, 0, 10);
+  if (!text) return text;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) throw new Error(`${label} returned an invalid date.`);
+  const [, year, month, day] = match;
+  const numericYear = Number(year);
+  const numericMonth = Number(month);
+  const numericDay = Number(day);
+  const leap = numericYear % 4 === 0 && (numericYear % 100 !== 0 || numericYear % 400 === 0);
+  const monthDays = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (numericYear < 1 || numericMonth < 1 || numericMonth > 12
+    || numericDay < 1 || numericDay > monthDays[numericMonth - 1]) {
+    throw new Error(`${label} returned an invalid date.`);
+  }
+  return text;
+}
+
+function fingerprintString(value: unknown, label: string): string {
+  const text = boundedString(value, label, 64, 64);
+  if (!/^[0-9a-f]{64}$/.test(text)) throw new Error(`${label} returned an invalid fingerprint.`);
+  return text;
+}
+
+async function sha256(value: string): Promise<string> {
+  if (!globalThis.crypto?.subtle) throw new Error("SHA-256 validation is unavailable.");
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function fingerprint(fields: Record<string, string>): Promise<string> {
+  const sorted = Object.fromEntries(Object.entries(fields).sort(([left], [right]) => (
+    left < right ? -1 : left > right ? 1 : 0
+  )));
+  return sha256(JSON.stringify(sorted));
+}
+
+const LISTING_KEYS = [
+  "listing_url", "nop_id", "seller_name", "product_name", "sku_variant",
+  "organic_claim", "claim_fingerprint",
+] as const;
+
+const ASSESSMENT_KEYS = [
+  "listing_id", "revision_index", "outcome", "listing_url", "nop_id",
+  "claim_fingerprint", "operation_status", "operation_status_effective_date",
+  "scope_name", "scope_status", "scope_effective_date", "official_revision",
+  "identity_match", "product_mapping", "history_relation", "explanation",
+  "evidence_complete", "decision_fingerprint", "consensus_fingerprint",
+] as const;
+
+export async function validateListingRecord(value: unknown): Promise<ListingRecord> {
+  const record = asObject(value, "Listing");
+  requireExactKeys(record, LISTING_KEYS, "Listing");
+  const listing: ListingRecord = {
+    listing_url: boundedString(record.listing_url, "Listing URL", 12, 512),
+    nop_id: boundedString(record.nop_id, "NOP ID", 10, 10),
+    seller_name: boundedString(record.seller_name, "Seller name", 2, 160),
+    product_name: boundedString(record.product_name, "Product name", 2, 240),
+    sku_variant: boundedString(record.sku_variant, "SKU or variant", 0, 120),
+    organic_claim: boundedString(record.organic_claim, "Organic claim", 3, 600),
+    claim_fingerprint: fingerprintString(record.claim_fingerprint, "Claim fingerprint"),
+  };
+  if (!/^https:\/\//.test(listing.listing_url) || !/^[0-9]{10}$/.test(listing.nop_id)) {
+    throw new Error("Listing returned invalid frozen identity data.");
+  }
+  const expected = await fingerprint({
+    listing_url: listing.listing_url,
+    organic_claim: listing.organic_claim,
+    product_name: listing.product_name,
+    seller_name: listing.seller_name,
+    sku_variant: listing.sku_variant,
+  });
+  if (listing.claim_fingerprint !== expected) {
+    throw new Error("Listing returned a claim fingerprint that does not match its frozen fields.");
+  }
+  return listing;
+}
+
+function deriveOutcome(assessment: Omit<Assessment, "outcome" | "listing_id" | "revision_index" | "history_relation" | "explanation" | "decision_fingerprint" | "consensus_fingerprint">): Outcome {
+  if (assessment.operation_status && assessment.operation_status !== "CERTIFIED") return "STATUS_INVALID";
+  if (assessment.scope_status && assessment.scope_status !== "CERTIFIED") return "STATUS_INVALID";
+  if (!assessment.evidence_complete) return "UNRESOLVED";
+  if (assessment.identity_match === "MISMATCH") return "OPERATION_IDENTITY_MISMATCH";
+  if (assessment.identity_match === "AMBIGUOUS") return "PRODUCT_MAPPING_AMBIGUOUS";
+  if (assessment.product_mapping === "MISMATCH") return "SCOPE_OR_PRODUCT_MISMATCH";
+  if (assessment.product_mapping === "AMBIGUOUS") return "PRODUCT_MAPPING_AMBIGUOUS";
+  if (assessment.identity_match === "MATCH" && assessment.product_mapping === "MATCH") return "SUPPORTED_BY_RECORD";
+  return "UNRESOLVED";
+}
+
+export async function validateAssessmentRecord(
+  value: unknown,
+  expectedListingId: number,
+  expectedRevision: number,
+): Promise<Assessment> {
+  const record = asObject(value, "Assessment");
+  requireExactKeys(record, ASSESSMENT_KEYS, "Assessment");
+  const outcome = boundedString(record.outcome, "Assessment outcome", 1, 64);
+  if (!OUTCOMES.includes(outcome as Outcome)) throw new Error("Assessment returned an unsupported outcome.");
+  const identityMatch = boundedString(record.identity_match, "Identity relation", 0, 16);
+  const productMapping = boundedString(record.product_mapping, "Product mapping", 0, 16);
+  if (!["", "MATCH", "MISMATCH", "AMBIGUOUS"].includes(identityMatch)
+    || !["", "MATCH", "MISMATCH", "AMBIGUOUS"].includes(productMapping)) {
+    throw new Error("Assessment returned an invalid semantic relation.");
+  }
+  const historyRelation = boundedString(record.history_relation, "History relation", 1, 32);
+  if (!["INITIAL", "UNCHANGED", "MATERIAL_CHANGE", "AMBIGUOUS"].includes(historyRelation)) {
+    throw new Error("Assessment returned an invalid history relation.");
+  }
+  if (typeof record.evidence_complete !== "boolean") {
+    throw new Error("Assessment returned an invalid completeness flag.");
+  }
+  const assessment: Assessment = {
+    listing_id: exactInteger(record.listing_id, "Assessment listing ID"),
+    revision_index: exactInteger(record.revision_index, "Assessment revision"),
+    outcome: outcome as Outcome,
+    listing_url: boundedString(record.listing_url, "Assessment listing URL", 12, 512),
+    nop_id: boundedString(record.nop_id, "Assessment NOP ID", 10, 10),
+    claim_fingerprint: fingerprintString(record.claim_fingerprint, "Assessment claim fingerprint"),
+    operation_status: boundedString(record.operation_status, "Operation status", 0, 80),
+    operation_status_effective_date: validDateOrEmpty(record.operation_status_effective_date, "Operation status date"),
+    scope_name: boundedString(record.scope_name, "Scope name", 0, 120),
+    scope_status: boundedString(record.scope_status, "Scope status", 0, 80),
+    scope_effective_date: validDateOrEmpty(record.scope_effective_date, "Scope status date"),
+    official_revision: validDateOrEmpty(record.official_revision, "Official revision"),
+    identity_match: identityMatch as Assessment["identity_match"],
+    product_mapping: productMapping as Assessment["product_mapping"],
+    history_relation: historyRelation as Assessment["history_relation"],
+    explanation: boundedString(record.explanation, "Assessment explanation", 0, 1200),
+    evidence_complete: record.evidence_complete,
+    decision_fingerprint: fingerprintString(record.decision_fingerprint, "Decision fingerprint"),
+    consensus_fingerprint: fingerprintString(record.consensus_fingerprint, "Consensus fingerprint"),
+  };
+  if (assessment.listing_id !== expectedListingId || assessment.revision_index !== expectedRevision) {
+    throw new Error("Assessment returned a cross-linked listing or revision.");
+  }
+  if (!/^https:\/\//.test(assessment.listing_url) || !/^[0-9]{10}$/.test(assessment.nop_id)
+    || assessment.operation_status !== assessment.operation_status.toUpperCase()
+    || assessment.scope_name !== assessment.scope_name.toUpperCase()
+    || assessment.scope_status !== assessment.scope_status.toUpperCase()) {
+    throw new Error("Assessment returned noncanonical consequence fields.");
+  }
+  if ((expectedRevision === 0 && assessment.history_relation !== "INITIAL")
+    || (expectedRevision > 0
+      && !["MATERIAL_CHANGE", "AMBIGUOUS"].includes(assessment.history_relation))
+    || (assessment.history_relation === "AMBIGUOUS" && assessment.evidence_complete)
+    || (["UNCHANGED", "MATERIAL_CHANGE"].includes(assessment.history_relation)
+      && !assessment.evidence_complete)) {
+    throw new Error("Assessment returned an invalid stored history relation.");
+  }
+  const required = [
+    assessment.operation_status,
+    assessment.operation_status_effective_date,
+    assessment.scope_name,
+    assessment.scope_status,
+    assessment.scope_effective_date,
+    assessment.official_revision,
+    assessment.identity_match,
+    assessment.product_mapping,
+  ];
+  if (assessment.evidence_complete && required.some((item) => !item)) {
+    throw new Error("Assessment completeness conflicts with missing evidence.");
+  }
+  if (assessment.outcome !== deriveOutcome(assessment)) {
+    throw new Error("Assessment outcome conflicts with its consequence fields.");
+  }
+  const expectedDecision = await fingerprint({
+    claim_fingerprint: assessment.claim_fingerprint,
+    evidence_complete: assessment.evidence_complete ? "True" : "False",
+    identity_match: assessment.identity_match,
+    nop_id: assessment.nop_id,
+    official_revision: assessment.official_revision,
+    operation_status: assessment.operation_status,
+    operation_status_effective_date: assessment.operation_status_effective_date,
+    product_mapping: assessment.product_mapping,
+    scope_effective_date: assessment.scope_effective_date,
+    scope_name: assessment.scope_name,
+    scope_status: assessment.scope_status,
+  });
+  const expectedConsensus = await fingerprint({
+    decision_fingerprint: expectedDecision,
+    history_relation: assessment.history_relation,
+  });
+  if (assessment.decision_fingerprint !== expectedDecision
+    || assessment.consensus_fingerprint !== expectedConsensus) {
+    throw new Error("Assessment returned an invalid decision or consensus fingerprint.");
+  }
+  return assessment;
+}
+
+export function validateListingBundleRecords(
+  id: number,
+  listing: ListingRecord,
+  history: Assessment[],
+  eligible: unknown,
+): ListingBundle {
+  if (typeof eligible !== "boolean" || history.length < 1) {
+    throw new Error("Listing bundle returned invalid eligibility or empty history.");
+  }
+  history.forEach((assessment, revision) => {
+    if (assessment.listing_id !== id || assessment.revision_index !== revision
+      || assessment.listing_url !== listing.listing_url
+      || assessment.nop_id !== listing.nop_id
+      || assessment.claim_fingerprint !== listing.claim_fingerprint) {
+      throw new Error("Listing bundle contains a cross-linked assessment.");
+    }
+    if (revision === 0 && assessment.history_relation !== "INITIAL") {
+      throw new Error("Listing bundle has an invalid initial history relation.");
+    }
+    if (revision > 0) {
+      const previous = history[revision - 1];
+      if (assessment.history_relation === "INITIAL" || assessment.history_relation === "UNCHANGED"
+        || (assessment.history_relation === "AMBIGUOUS") === assessment.evidence_complete
+        || (assessment.history_relation === "MATERIAL_CHANGE"
+          && assessment.decision_fingerprint === previous.decision_fingerprint)) {
+        throw new Error("Listing bundle has an invalid appended history relation.");
+      }
+    }
+  });
+  const current = history[history.length - 1];
+  if (eligible !== (current.outcome === "SUPPORTED_BY_RECORD")) {
+    throw new Error("Marketplace eligibility conflicts with the current assessment.");
+  }
+  return { id, listing, current, history, eligible };
 }
 
 function asNumber(value: unknown, label: string): number {
@@ -198,9 +471,8 @@ export async function getTotalListings(): Promise<number> {
 }
 
 export async function getListing(id: number): Promise<ListingRecord> {
-  return parseJson<ListingRecord>(
-    await read("get_listing", [BigInt(id)]),
-    "Listing",
+  return validateListingRecord(
+    parseJson(await read("get_listing", [BigInt(id)]), "Listing"),
   );
 }
 
@@ -215,9 +487,13 @@ export async function getAssessment(
   id: number,
   revision: number,
 ): Promise<Assessment> {
-  return parseJson<Assessment>(
-    await read("get_assessment", [BigInt(id), BigInt(revision)]),
-    "Assessment",
+  return validateAssessmentRecord(
+    parseJson(
+      await read("get_assessment", [BigInt(id), BigInt(revision)]),
+      "Assessment",
+    ),
+    id,
+    revision,
   );
 }
 
@@ -228,11 +504,10 @@ export async function getListingBundle(id: number): Promise<ListingBundle> {
     getAssessmentCount(id),
     read("get_marketplace_eligibility", [BigInt(id)]),
   ]);
-  if (count < 1) throw new Error("This listing has no assessment.");
   const history = await Promise.all(
     Array.from({ length: count }, (_, revision) => getAssessment(id, revision)),
   );
-  return { id, listing, current: history[count - 1], history, eligible: eligible === true };
+  return validateListingBundleRecords(id, listing, history, eligible);
 }
 
 export async function ensureStudionet(provider: Eip1193Provider): Promise<void> {

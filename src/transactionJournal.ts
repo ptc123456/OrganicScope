@@ -94,7 +94,7 @@ export function isFinalizedOrThrowTerminal(
   storage: Storage = window.localStorage,
 ): boolean {
   if (status === "FINALIZED") return true;
-  if (["CANCELED", "UNDETERMINED", "LEADER_TIMEOUT", "VALIDATORS_TIMEOUT"].includes(status)) {
+  if (status === "CANCELED") {
     clearPendingTransaction(storage);
     throw new Error(`Transaction ended with terminal status ${status}.`);
   }

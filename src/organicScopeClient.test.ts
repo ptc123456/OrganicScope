@@ -1,5 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { extractReturnedListingId } from "./organicScopeClient";
+import {
+  extractReturnedListingId,
+  extractReturnedRevisionIndex,
+  validateAssessmentRecord,
+  validateListingBundleRecords,
+  validateListingRecord,
+} from "./organicScopeClient";
+import type { Assessment, ListingRecord } from "./types";
+
+const listing: ListingRecord = {
+  listing_url: "https://wildlyorganic.com/products/popcorn-oil-butter-alternative",
+  nop_id: "9092131601",
+  seller_name: "Wildly Organic",
+  product_name: "Butter Alternative",
+  sku_variant: "BALT14",
+  organic_claim: "USDA Certified Organic",
+  claim_fingerprint: "d247c5e1f8d040beccb7321fdcc05f3caf88a3b1e55c724691553ac0f9797de0",
+};
+
+const assessment: Assessment = {
+  listing_id: 1,
+  revision_index: 0,
+  outcome: "SUPPORTED_BY_RECORD",
+  listing_url: listing.listing_url,
+  nop_id: listing.nop_id,
+  claim_fingerprint: listing.claim_fingerprint,
+  operation_status: "CERTIFIED",
+  operation_status_effective_date: "2022-02-14",
+  scope_name: "HANDLING",
+  scope_status: "CERTIFIED",
+  scope_effective_date: "2022-07-15",
+  official_revision: "2026-06-09",
+  identity_match: "MATCH",
+  product_mapping: "MATCH",
+  history_relation: "INITIAL",
+  explanation: "Supported by both public sources.",
+  evidence_complete: true,
+  decision_fingerprint: "d97d0c1b1a59f2ddbcdedb78a14d63323a05f12178b22a2859125714ee6fed8e",
+  consensus_fingerprint: "d631c2a91e154b9fc14388a7dc1e92038a481f490ccd38fb449a2c7cb166119a",
+};
+
+const appended: Assessment = {
+  ...assessment,
+  revision_index: 1,
+  official_revision: "2026-08-09",
+  history_relation: "MATERIAL_CHANGE",
+  decision_fingerprint: "063fc77d32537ba87d515a540f953caaeae5564fd98ae080d9758b2e168b1f01",
+  consensus_fingerprint: "5bb026d1f10826a5bd635094ca8a144dba8ed7f132f56f8c35c286dfeb2f1893",
+};
 
 describe("registration return decoding", () => {
   it("decodes the exact live readable return envelope", () => {
@@ -38,5 +86,65 @@ describe("registration return decoding", () => {
     { consensus_data: { leader_receipt: [{ mode: "leader", execution_result: "SUCCESS", result: { status: "return", payload: { readable: "0" } } }] } },
   ])("rejects a malformed or non-return envelope", (receipt) => {
     expect(() => extractReturnedListingId(receipt)).toThrow("valid listing ID");
+  });
+
+  it("decodes no-op and appended reassessment revision indices", () => {
+    const receipt = (readable: string) => ({
+      consensus_data: {
+        leader_receipt: [{
+          mode: "leader",
+          execution_result: "SUCCESS",
+          result: { status: "return", payload: { readable } },
+        }],
+      },
+    });
+    expect(extractReturnedRevisionIndex(receipt("0"))).toBe(0);
+    expect(extractReturnedRevisionIndex(receipt("1"))).toBe(1);
+  });
+});
+
+describe("authoritative readback validation", () => {
+  it("accepts a fully linked initial bundle", async () => {
+    const checkedListing = await validateListingRecord(listing);
+    const checkedAssessment = await validateAssessmentRecord(assessment, 1, 0);
+    expect(validateListingBundleRecords(1, checkedListing, [checkedAssessment], true).current).toEqual(checkedAssessment);
+  });
+
+  it("rejects a wrong claim fingerprint and unexpected schema", async () => {
+    await expect(validateListingRecord({ ...listing, claim_fingerprint: "0".repeat(64) }))
+      .rejects.toThrow("does not match");
+    await expect(validateListingRecord({ ...listing, injected: true }))
+      .rejects.toThrow("unexpected schema");
+  });
+
+  it("reproduces the contract fingerprint for non-ASCII frozen fields", async () => {
+    await expect(validateListingRecord({
+      ...listing,
+      seller_name: "Café Organic",
+      claim_fingerprint: "be8fd4116a366fbf0249d7e0abcdc56ab6955ecfa0d4c0f437240ffcc3b5911b",
+    })).resolves.toMatchObject({ seller_name: "Café Organic" });
+  });
+
+  it("rejects malformed assessment semantics and fingerprints", async () => {
+    await expect(validateAssessmentRecord({ ...assessment, evidence_complete: false }, 1, 0))
+      .rejects.toThrow("outcome conflicts");
+    await expect(validateAssessmentRecord({ ...assessment, decision_fingerprint: "0".repeat(64) }, 1, 0))
+      .rejects.toThrow("invalid decision or consensus fingerprint");
+  });
+
+  it("rejects cross-linked IDs, empty history, and eligibility conflicts", () => {
+    expect(() => validateListingBundleRecords(1, listing, [{ ...assessment, listing_id: 2 }], true))
+      .toThrow("cross-linked");
+    expect(() => validateListingBundleRecords(1, listing, [], false))
+      .toThrow("empty history");
+    expect(() => validateListingBundleRecords(1, listing, [assessment], false))
+      .toThrow("eligibility conflicts");
+  });
+
+  it("accepts exact no-op state and one valid appended revision", async () => {
+    const first = await validateAssessmentRecord(assessment, 1, 0);
+    const second = await validateAssessmentRecord(appended, 1, 1);
+    expect(validateListingBundleRecords(1, listing, [first], true).history).toHaveLength(1);
+    expect(validateListingBundleRecords(1, listing, [first, second], true).current.revision_index).toBe(1);
   });
 });
