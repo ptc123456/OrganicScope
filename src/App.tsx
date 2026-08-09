@@ -267,7 +267,7 @@ export default function App() {
           </section>
         </section>
 
-        {(notice || error) && <div className={`notice ${error ? "notice-error" : "notice-info"}`} role={error ? "alert" : "status"}>{error || notice}{activeHash && <a {...external(`${STUDIONET.explorerUrl}/transactions/${activeHash}`)}>Track transaction ↗</a>}</div>}
+        {(notice || error) && <div className={`notice ${error ? "notice-error" : "notice-info"}`} role={error ? "alert" : "status"}>{error || notice}{activeHash && <a {...external(`${STUDIONET.explorerUrl}/tx/${activeHash}`)}>Track transaction ↗</a>}</div>}
 
         {bundle && outcome ? (
           <section className="result-area" id="evidence">
