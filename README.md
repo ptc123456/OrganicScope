@@ -1,25 +1,53 @@
 # OrganicScope
 
-OrganicScope is a GenLayer Intelligent Contract and frontend for one narrow question: does an exact public organic product-listing claim have support in the current USDA Organic INTEGRITY operation record identified by a ten-digit NOP ID?
+OrganicScope is a GenLayer dapp that checks whether an exact public organic product claim is supported by the current USDA Organic INTEGRITY record for a ten-digit NOP operation ID.
 
-It is an evidence relationship assessment, not an organic certificate. It does not certify physical goods, inspect a supply chain, replace a certifying agent, or claim that an item in a buyer's hands came from the certified operation.
+It evaluates the relationship between two public records. It does not issue an organic certificate, inspect physical goods, or prove supply-chain custody.
 
-## Current release state
+## Verified links
 
-The PRE_DEPLOY-approved source is deployed as an intentionally frozen Studionet candidate at [`0x7F6cfDA234C50a96825b80ac886623124C309189`](https://explorer-studio.genlayer.com/address/0x7F6cfDA234C50a96825b80ac886623124C309189). Deployment, supported registration, and unchanged reassessment each finalized with validator majority agreement and successful execution. Authoritative readback confirms one listing, one assessment at revision `0`, outcome `SUPPORTED_BY_RECORD`, and marketplace eligibility `true`. The candidate still requires anonymous POST_DEPLOY_TEST approval before GitHub/Vercel release work.
+- Live app: [organic-scope.vercel.app](https://organic-scope.vercel.app)
+- Studionet contract: [`0x7F6cfDA234C50a96825b80ac886623124C309189`](https://explorer-studio.genlayer.com/address/0x7F6cfDA234C50a96825b80ac886623124C309189)
+- [Deployment transaction](https://explorer-studio.genlayer.com/tx/0x41b1e7128586c9234c49e681a632bfd28831d801d1567c34a6c56e1613df424f)
+- [Supported registration transaction](https://explorer-studio.genlayer.com/tx/0x145357cb536165d5bd73de99c36ca70c7a94e141df859f0c1ec332a5f84cb7fb)
+- [Unchanged reassessment transaction](https://explorer-studio.genlayer.com/tx/0xd18b1d87904167dcdada35c7e702dada58e1f52c3d5e2b4b214e0308483c8621)
 
-The required network is GenLayer Studionet:
+## Trust problem
 
-- RPC: `https://studio.genlayer.com/api`
-- Chain ID: `61999` (`0xf22f`)
-- Explorer: [explorer-studio.genlayer.com](https://explorer-studio.genlayer.com)
+A seller may cite a certificate belonging to another operation, an inactive operation, or a scope that does not cover the advertised product. A marketplace or challenger can also select the wrong record or apply opaque matching rules. None of those parties can submit the verdict directly.
 
-## Contract surface
+OrganicScope freezes the listing URL, operation ID, seller, product, optional SKU, and exact claim before validators evaluate the public evidence.
 
-`contracts/organic_scope.py` exposes:
+## Why GenLayer is essential
+
+Operation identifiers, statuses, and dates are deterministic. The necessary nondeterministic judgment is whether differently worded listing content, operation identity, certified scope, and product descriptions materially support the frozen claim.
+
+Each validator independently renders the product page and the contract-derived USDA profile, extracts the consequential fields, and compares semantic identity and product scope. Consensus controls an on-chain assessment and marketplace-eligibility signal. Missing, conflicting, or incomplete evidence fails closed.
+
+## How it works
+
+1. A seller or marketplace enters the public listing, ten-digit NOP ID, seller, product, optional SKU, and exact organic claim.
+2. A user explicitly chooses a wallet provider and submits `register_and_assess`.
+3. Validators independently retrieve both public sources and agree on the consequential assessment fields.
+4. After `FINALIZED`, successful execution, and authoritative readback, the UI displays the stored outcome and eligibility.
+5. Anyone can call `reassess(listing_id)`. Unchanged evidence is a state-preserving no-op; a material or unresolved change appends a revision.
+
+## Architecture
+
+- `contracts/organic_scope.py` is the source of truth for frozen listings, assessment history, outcomes, and eligibility.
+- `src/` is a React/Vite client that performs contract reads and wallet-signed writes directly on Studionet.
+- There is no backend, relayer, database, or off-chain verdict authority.
+- USDA and product pages are evidence inputs; only finalized contract state is presented as the result.
+
+## Intelligent Contract
+
+Public write methods:
 
 - `register_and_assess(listing_url, nop_id, seller_name, product_name, sku_variant, organic_claim)`
 - `reassess(listing_id)`
+
+Public views:
+
 - `get_total_listings()`
 - `get_listing(listing_id)`
 - `get_assessment_count(listing_id)`
@@ -27,60 +55,80 @@ The required network is GenLayer Studionet:
 - `get_current_assessment(listing_id)`
 - `get_marketplace_eligibility(listing_id)`
 
-The caller freezes a seller/brand, product, optional SKU/variant, and exact organic claim. Those values are untrusted assertions, not evidence. Contract and frontend share one explicit Unicode whitespace boundary, collapse it to ASCII spaces, preserve all other characters and material punctuation, and bind the complete canonical claim to a deterministic fingerprint. The contract derives the official USDA profile URL from the NOP ID and independently renders both sources on every validator.
+Possible outcomes are `SUPPORTED_BY_RECORD`, `OPERATION_IDENTITY_MISMATCH`, `STATUS_INVALID`, `SCOPE_OR_PRODUCT_MISMATCH`, `PRODUCT_MAPPING_AMBIGUOUS`, and `UNRESOLVED`. Eligibility is true only for the current `SUPPORTED_BY_RECORD` assessment.
 
-Each validator performs one structured assessment. Consensus binds the claim fingerprint, status and dates, relevant scope, official revision, identity relation, product mapping, completeness, outcome, and deterministic decision/history fingerprints. Consequential model fields are bounded without truncation and checked again after Unicode uppercase conversion; a wrong reported NOP ID, overlength or expanded value, or conflicting multi-date field aborts before any write. Free-form explanation and extra model wording cannot alter the frozen claim or marketplace consequence. Unchanged decision evidence is a successful no-op; changed complete decisions append; incomplete current evidence appends an `UNRESOLVED` record.
+Consensus binds the frozen-claim fingerprint, status and dates, certified scope, official revision, identity relation, product mapping, evidence completeness, outcome, and deterministic decision/history fingerprints. Free-form explanation cannot alter the marketplace consequence.
 
-Outcomes are `SUPPORTED_BY_RECORD`, `OPERATION_IDENTITY_MISMATCH`, `STATUS_INVALID`, `SCOPE_OR_PRODUCT_MISMATCH`, `PRODUCT_MAPPING_AMBIGUOUS`, and `UNRESOLVED`. Marketplace eligibility is true only for the current `SUPPORTED_BY_RECORD` assessment.
+## Transaction lifecycle
 
-## Local development
+The client stores the transaction hash and exact intent before polling. A write is successful only after:
+
+1. transaction status is `FINALIZED`;
+2. consensus is `MAJORITY_AGREE`;
+3. the leader has a successful `return` envelope;
+4. authoritative contract readback matches the submitted intent and returned ID or revision.
+
+Unknown receipt shapes, RPC uncertainty, timeouts, and unresolved states retain the journal for restart-safe reconciliation. Known finalized failures clear it. A recovered transaction is reused only for the same contract, wallet, method, and exact intent, preventing duplicate writes.
+
+## Run locally
+
+Prerequisites: Node.js 22+, npm, and a browser wallet that supports Studionet.
 
 ```powershell
+Copy-Item .env.example .env.local
 npm install
 npm run dev
 ```
 
-For the frontend build and unit tests:
+`.env.example` contains the verified Studionet contract address. Wallet connection always opens a provider selector; the app never silently chooses the first injected provider.
+
+## Tests and verification
 
 ```powershell
-npm run build
 npm test -- --run
+npm run build
+npm ls --all
 ```
 
-For the contract linter and direct-mode tests, Python 3.12+ is required:
+Current frontend result: 4 files, 62 tests passed, with one opt-in read-only live probe skipped. Run that probe with:
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.venv\Scripts\genvm-lint.exe check contracts\organic_scope.py
-wsl.exe -e bash -lc "cd /mnt/e/Genlayer-Projects/OrganicScope && .venv-wsl/bin/python -m pytest tests/direct -q --cache-clear"
+$env:VITE_LIVE_RECEIPT_PROBE='1'
+npm test -- --run src/organicScopeClient.test.ts
 ```
 
-On Windows, the current Direct Mode runner has a temporary-stdin cleanup defect; the same tests are run in a Linux/WSL Python 3.12+ environment for authoritative local evidence.
+The live probe performs no write and currently passes 36 tests. Contract verification uses:
 
-## Frontend configuration after deployment
+```powershell
+wsl.exe -e bash -lc "cd /mnt/e/Genlayer-Projects/OrganicScope && .venv-wsl/bin/python -m pytest tests/direct -q --cache-clear"
+wsl.exe -e bash -lc "cd /mnt/e/Genlayer-Projects/OrganicScope && .venv-wsl/bin/genvm-lint check contracts/organic_scope.py"
+```
 
-For an approved deployment target, set `VITE_CONTRACT_ADDRESS` in the deployment environment from the finalized manifest. Do not put a placeholder or unverified caller-supplied address in production configuration. The dapp enumerates EIP-6963 and legacy providers, shows a provider selector, and requests accounts only after the user chooses one. It handles account, chain, and provider-disconnect events and exposes wallet switching, Studionet recovery, and disconnect controls.
+Current contract result: 94 Direct Mode tests passed; lint and validation passed with 8 methods, 6 views, 2 writes, and zero constructor arguments. See [verification evidence](docs/VERIFICATION.md).
 
-Each write records its transaction hash in browser storage before waiting and immediately exposes an Explorer link. The journal binds chain, contract, wallet, method, and the complete frozen-claim or reassessment intent. A recovered result is reused only for that exact intent; a different request must be retried after recovery. Only irreversible cancellation or a finalized failure releases a failed journal. `UNDETERMINED`, leader/validator timeouts, and RPC/finality uncertainty retain the hash for later reconciliation. The user may leave while consensus continues.
+## Deployment
 
-The UI reports signing, submission, consensus, finalization, and authoritative readback as separate phases. Frozen-field limits use code-point counts after the shared whitespace normalization; native UTF-16 `maxlength` is deliberately absent so contract-valid emoji and other non-BMP values work through their exact limits. Readback validates exact schemas, recomputes claim/decision/consensus fingerprints, verifies listing and revision linkage, checks the leader-returned ID or revision against state, and requires eligibility to match the current outcome. It distinguishes an appended reassessment from a successful unchanged no-op and never presents malformed or cross-linked state as success.
+- Network: GenLayer Studionet
+- Chain ID: `61999`
+- RPC: `https://studio.genlayer.com/api`
+- Explorer: `https://explorer-studio.genlayer.com`
+- Classification: intentionally frozen; no upgrader
+- Contract source SHA-256: `2d8edfaf0a3b6aa9954e4d215af215b1c7df5817aad01341a9bcca8403156c91`
 
-## Deployment and recovery
+Decoded `gen_getContractCode` bytes reproduce the source hash above. The final manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).
 
-OrganicScope is intentionally frozen. It has no upgrader, so a post-deployment defect requires a new contract address and a fresh review. The secret-free draft manifest is in `docs/DEPLOYMENT_MANIFEST.template.json`; the two reset procedures are in `docs/RECOVERY.md`.
+## Security and trust boundaries
 
-## Evidence boundary
+- The contract derives the USDA URL from the canonical NOP ID; callers cannot supply a certificate mirror as authority.
+- Public listing URLs reject credentials, fragments, private and loopback IPs, legacy numeric aliases, malformed ports, and Unicode-normalized numeric aliases.
+- Frozen fields use identical Unicode whitespace normalization and code-point limits in contract and frontend.
+- Model-produced consequential fields are bounded and never truncated into agreement.
+- Wallet providers are explicitly selected and account/network changes are handled.
+- No secret, private key, wallet export, backend credential, or placeholder contract address belongs in the repository.
 
-The reference demo pair used for local mocks and UI copy is:
+## Known limitations
 
-- Listing: [Wildly Organic Butter Alternative](https://wildlyorganic.com/products/popcorn-oil-butter-alternative)
-- USDA NOP ID: `9092131601`
-- Frozen seller/product/SKU/claim: `Wildly Organic` / `Butter Alternative` / `BALT14` / `USDA Certified Organic`
-- Official profile: [USDA Organic INTEGRITY operation record](https://organic.ams.usda.gov/Integrity/CP/OPP?nopid=9092131601)
-
-The contract never accepts a seller-provided certificate mirror as authoritative evidence. Missing, stale-looking, conflicting, inaccessible, or materially truncated evidence cannot produce `SUPPORTED_BY_RECORD`.
-
-## Release boundary
-
-The Studionet candidate deployment and its live test evidence are recorded in `docs/VERIFICATION.md`. GitHub push, Vercel deployment, public release, and final completion are not claimed until the remaining identity checks and POST_DEPLOY_TEST / POST_GITHUB_VERCEL_FINAL anonymous co-review checkpoints are complete. Earlier addresses remain diagnostic evidence only.
+- A certification record does not prove that a physical item in a buyer's possession came from the certified operation.
+- Public pages may change, become inaccessible, or omit necessary scope details; those cases cannot become `SUPPORTED_BY_RECORD`.
+- Studionet consensus and finality for the verified live writes took roughly 86 seconds internally and about 93–94 seconds at the external polling boundary. The UI is asynchronous and exposes the Explorer transaction immediately.
+- The contract is intentionally frozen. A defect requires a new deployment, updated frontend configuration, source-parity proof, live tests, and fresh review.

@@ -16,4 +16,4 @@ OrganicScope is intentionally frozen and has no upgrader. A defect requires a ne
 2. Deploy the exact recorded source commit with the recorded constructor arguments and the same frozen classification.
 3. Require `FINALIZED`, successful execution, Explorer readback, and the complete live smoke-test matrix before wiring the new address.
 4. Update the frontend environment, verification document, manifest, Explorer link, and any public deployment references to the new address.
-5. Obtain a fresh anonymous review for the new exact revision/evidence package. Never carry approval from the old address forward.
+5. Obtain a fresh independent review for the new exact revision and evidence package. Never carry approval from the old address forward.
