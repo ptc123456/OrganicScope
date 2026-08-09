@@ -16,12 +16,24 @@ OUTCOMES = (
     "PRODUCT_MAPPING_AMBIGUOUS",
     "UNRESOLVED",
 )
+CANONICAL_WHITESPACE = (
+    "\u0009\u000a\u000b\u000c\u000d\u001c\u001d\u001e\u001f\u0020"
+    "\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006"
+    "\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
+
+
+def _normalize_whitespace(value: str) -> str:
+    mapped = "".join(
+        " " if char in CANONICAL_WHITESPACE else char for char in value
+    )
+    return " ".join(part for part in mapped.split(" ") if part)
 
 
 def _clean(value, limit: int) -> str:
     if not isinstance(value, str):
         return ""
-    return " ".join(value.split())[:limit]
+    return _normalize_whitespace(value)[:limit]
 
 
 def _bounded_clean(value, limit: int) -> str:
@@ -29,14 +41,23 @@ def _bounded_clean(value, limit: int) -> str:
         return ""
     if not isinstance(value, str):
         raise ValueError("Assessment field must be text")
-    normalized = " ".join(value.split())
+    normalized = _normalize_whitespace(value)
     if len(normalized) > limit:
         raise ValueError("Assessment field exceeds its maximum length")
     return normalized
 
 
+def _bounded_upper(value, limit: int) -> str:
+    normalized = _bounded_clean(value, limit).upper()
+    if len(normalized) > limit:
+        raise ValueError(
+            "Assessment field exceeds its maximum length after case normalization"
+        )
+    return normalized
+
+
 def _upper_enum(value, allowed: tuple[str, ...]) -> str:
-    normalized = _bounded_clean(value, 64).upper()
+    normalized = _bounded_upper(value, 64)
     if normalized and normalized not in allowed:
         raise ValueError("Assessment field contains an unsupported value")
     return normalized
@@ -156,8 +177,8 @@ def _normalize_assessment(
         or reported_nop_id != nop_id
     ):
         raise ValueError("Assessment NOP ID must exactly match the requested record")
-    operation_status = _bounded_clean(raw.get("operation_status"), 80).upper()
-    scope_status = _bounded_clean(raw.get("scope_status"), 80).upper()
+    operation_status = _bounded_upper(raw.get("operation_status"), 80)
+    scope_status = _bounded_upper(raw.get("scope_status"), 80)
     identity_match = _upper_enum(
         raw.get("identity_match"), ("MATCH", "MISMATCH", "AMBIGUOUS")
     )
@@ -174,7 +195,7 @@ def _normalize_assessment(
         "operation_status_effective_date": _canonical_date(
             raw.get("operation_status_effective_date")
         ),
-        "scope_name": _bounded_clean(raw.get("scope_name"), 120).upper(),
+        "scope_name": _bounded_upper(raw.get("scope_name"), 120),
         "scope_status": scope_status,
         "scope_effective_date": _canonical_date(raw.get("scope_effective_date")),
         "official_revision": _canonical_date(raw.get("official_revision")),

@@ -2,12 +2,12 @@
 
 ## PRE_DEPLOY remediation candidate
 
-- Deployable source commit: `a0134bbc0ef033f81fbf188721ef04161b688377`
-- Reviewed code commit: `a0134bbc0ef033f81fbf188721ef04161b688377`
-- Hash input: UTF-8 bytes emitted by `git show a0134bbc0ef033f81fbf188721ef04161b688377:contracts/organic_scope.py`
-- Contract SHA-256: `c492d7b54946987b05ea08f5a12a3078540b385e46e1324fdfbc62d72a08558f`
+- Deployable source commit: `PENDING_SOURCE_COMMIT`
+- Reviewed code commit: `PENDING_SOURCE_COMMIT`
+- Hash input: UTF-8 bytes emitted by `git show PENDING_SOURCE_COMMIT:contracts/organic_scope.py`
+- Contract SHA-256: `PENDING_SOURCE_HASH`
 - Private candidate specification: `SPECIFICATION.md`
-- Specification SHA-256: `9415cdcca0f166f48b2ed67c7d270d4c58be23ddd119ee3751f5b2f7c8c6519c`
+- Specification SHA-256: `PENDING_SPECIFICATION_HASH`
 - Network: Studionet, chain ID `61999`
 - Deployment classification: `INTENTIONALLY_FROZEN`; upgrader: none
 - Selected self-deployment wallet: `0x277bf20771129ae224042d23b0311c1ac5a9ac1b`
@@ -16,19 +16,19 @@ This package requires fresh exact-revision PRE_DEPLOY approval and a fresh user 
 
 ## Reproducible checks
 
-- WSL Direct Mode: `79 passed`
-- GenVM lint/validation: passed; `8` methods, `6` view methods, `2` write methods, zero constructor arguments; informational newer-runner notice only
-- Frontend tests: `4` files, `40` tests passed
-- TypeScript/Vite production build: passed; documented non-blocking SDK chunk-size warning only
-- Dependency and diff integrity: WSL `pip check`, `npm ls`, and `git diff --check` passed
+- WSL Direct Mode: `PENDING_FINAL_RESULT`
+- GenVM lint/validation: `PENDING_FINAL_RESULT`
+- Frontend tests: `PENDING_FINAL_RESULT`
+- TypeScript/Vite production build: `PENDING_FINAL_RESULT`
+- Dependency and diff integrity: `PENDING_FINAL_RESULT`
 
 ## Remediation controls
 
 | Boundary | Closure evidence |
 | --- | --- |
 | Live failure classification | Diagnostic registration `0xa76864349be4c241e5a76437aa79d286e0b2a67fdcac430882ac6f90b24fe0e6` ended `CANCELED` with `max_recovery_cycles_exceeded` and recovery count `3`. Independent Explorer RPC readback returned `get_total_listings() == 0`. It is failed diagnostic evidence, never a successful proof. |
-| Frozen claim authority | Registration now requires seller/brand, product, optional SKU/variant, and exact organic claim. These caller values are stored as untrusted assertions and bound by a deterministic full-length claim fingerprint with punctuation preserved. Validators, not the caller, derive identity and product-mapping decisions from the public sources. |
-| Consensus stability | Each validator independently renders both sources and performs one extraction. Consensus compares only claim fingerprint, status/date/scope/revision fields, identity relation, product mapping, completeness, outcome, and deterministic decision/history fingerprints. Consequential fields are rejected before truncation; the reported NOP ID must exactly match; conflicting multi-date fields abort. No-write and validator-disagreement regressions cover the prior projection collisions. |
+| Frozen claim authority | Registration requires seller/brand, product, optional SKU/variant, and exact organic claim. Contract and frontend share one explicit Unicode whitespace set, including runtime-differing controls such as U+0085, U+001C, and U+FEFF, so journal intent, stored fields, and fingerprints canonicalize identically. |
+| Consensus stability | Each validator independently renders both sources and performs one extraction. Consensus compares only consequential fields and deterministic fingerprints. Consequential strings are rejected rather than truncated and are bounded again after Unicode uppercase expansion. No-write and validator-disagreement regressions cover prefix, date, and case-expansion collisions. |
 | Source readiness | The listing keeps no fixed wait. The dynamic USDA profile restores a five-second post-load margin that previously rendered successfully. There is still only one LLM call per validator and no comparative second LLM. Live latency and agreement remain POST_DEPLOY_TEST requirements. |
 | History stability | The model no longer chooses `history_relation`. The contract deterministically derives `INITIAL`, `UNCHANGED`, `MATERIAL_CHANGE`, or `AMBIGUOUS` from completeness and the exact decision fingerprint. Unchanged evidence is a successful no-op; changed or incomplete evidence appends. |
 | No unbound identity state | Model-emitted title, brand, SKU, claim, operation, certifier, and product-summary strings are discarded by normalization. The only stored listing identity is the caller-frozen claim, and the LLM cannot replace it. |

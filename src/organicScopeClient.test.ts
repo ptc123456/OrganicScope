@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   extractReturnedListingId,
   extractReturnedRevisionIndex,
+  listingMatchesRegistrationIntent,
+  normalizeFrozenField,
   validateAssessmentRecord,
   validateListingBundleRecords,
   validateListingRecord,
@@ -124,6 +126,24 @@ describe("authoritative readback validation", () => {
       claim_fingerprint: "be8fd4116a366fbf0249d7e0abcdc56ab6955ecfa0d4c0f437240ffcc3b5911b",
     })).resolves.toMatchObject({ seller_name: "Café Organic" });
   });
+
+  it.each(["\u0085", "\u001c", "\ufeff"])(
+    "uses the contract whitespace boundary for journal and readback: %j",
+    async (separator) => {
+      const sellerName = normalizeFrozenField(`Wildly${separator}Organic`);
+      const checked = await validateListingRecord(listing);
+      expect(sellerName).toBe("Wildly Organic");
+      expect(listingMatchesRegistrationIntent({
+        before: 0,
+        listingUrl: listing.listing_url,
+        nopId: listing.nop_id,
+        sellerName,
+        productName: listing.product_name,
+        skuVariant: listing.sku_variant,
+        organicClaim: listing.organic_claim,
+      }, checked)).toBe(true);
+    },
+  );
 
   it("rejects malformed assessment semantics and fingerprints", async () => {
     await expect(validateAssessmentRecord({ ...assessment, evidence_complete: false }, 1, 0))

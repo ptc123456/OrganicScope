@@ -41,8 +41,25 @@ export const CONTRACT_ADDRESS = configuredAddress &&
   : null;
 
 const readClient = createClient({ chain: studionet });
+const FROZEN_WHITESPACE = /[\u0009-\u000d\u001c-\u001f\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/gu;
 
 export type WritePhase = "reconciling" | "signing" | "pending" | "consensus" | "finalized" | "readback";
+
+export function normalizeFrozenField(value: string): string {
+  return value.replace(FROZEN_WHITESPACE, " ").split(" ").filter(Boolean).join(" ");
+}
+
+export function listingMatchesRegistrationIntent(
+  expected: PendingTransaction["expected"],
+  record: ListingRecord,
+): boolean {
+  return record.listing_url === expected.listingUrl
+    && record.nop_id === expected.nopId
+    && record.seller_name === expected.sellerName
+    && record.product_name === expected.productName
+    && record.sku_variant === expected.skuVariant
+    && record.organic_claim === expected.organicClaim;
+}
 
 function extractReturnedInteger(receipt: unknown, allowZero: boolean, label: string): number {
   const consensus = receipt && typeof receipt === "object"
@@ -117,12 +134,7 @@ async function verifyPendingReadback(
     throw new Error("Finalized registration has no matching aggregate readback.");
   }
   const record = (await getListingBundle(listingId)).listing;
-  const exact = record.listing_url === listingUrl
-    && record.nop_id === nopId
-    && record.seller_name === sellerName
-    && record.product_name === productName
-    && record.sku_variant === skuVariant
-    && record.organic_claim === organicClaim;
+  const exact = listingMatchesRegistrationIntent(pending.expected, record);
   if (!exact) throw new Error("Finalized registration returned a listing with different frozen claim data.");
   return { listingId, changed: true };
 }
@@ -585,10 +597,10 @@ export async function registerAndAssess(
 ): Promise<TransactionResult> {
   const canonicalUrl = listingUrl.trim();
   const canonicalNopId = nopId.trim();
-  const canonicalSeller = sellerName.trim().replace(/\s+/gu, " ");
-  const canonicalProduct = productName.trim().replace(/\s+/gu, " ");
-  const canonicalSku = skuVariant.trim().replace(/\s+/gu, " ");
-  const canonicalClaim = organicClaim.trim().replace(/\s+/gu, " ");
+  const canonicalSeller = normalizeFrozenField(sellerName);
+  const canonicalProduct = normalizeFrozenField(productName);
+  const canonicalSku = normalizeFrozenField(skuVariant);
+  const canonicalClaim = normalizeFrozenField(organicClaim);
   const reconciled = await reconcilePendingWrite(account, onPhase, onSubmitted);
   if (reconciled) {
     if (pendingMatchesRequest(reconciled.pending, {

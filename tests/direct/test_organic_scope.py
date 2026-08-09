@@ -346,7 +346,9 @@ def test_validator_rejects_conflicting_consequence(
         {"nop_id": NOP_ID + "ATTACK"},
         {"nop_id": "0000000000"},
         {"operation_status": "C" * 81},
+        {"operation_status": "\u00df" * 80},
         {"scope_name": "H" * 121},
+        {"scope_name": "\u00df" * 120},
         {"operation_status_effective_date": "2022-02-14 2025-01-01"},
         {"evidence_complete": "true"},
     ],
@@ -366,7 +368,9 @@ def test_malformed_consequence_never_writes(
     "overrides",
     [
         {"nop_id": NOP_ID + "ATTACK"},
+        {"operation_status": "\u00df" * 80},
         {"scope_name": "Handling" + "X" * 120},
+        {"scope_name": "\u00df" * 120},
         {"scope_effective_date": "2022-07-15 2026-01-01"},
     ],
 )
@@ -379,6 +383,20 @@ def test_validator_rejects_malformed_consequence_projection(
     register_mocks(direct_vm, extracted(**overrides))
 
     assert direct_vm.run_validator() is False
+
+
+@pytest.mark.parametrize("separator", ["\u0085", "\u001c", "\ufeff"])
+def test_frozen_claim_uses_explicit_cross_runtime_whitespace(
+    direct_vm, direct_deploy, separator
+):
+    contract = deploy(direct_vm, direct_deploy)
+    register(contract, seller_name=f"Wildly{separator}Organic")
+    register(contract)
+    first = json.loads(contract.get_listing(1))
+    second = json.loads(contract.get_listing(2))
+
+    assert first["seller_name"] == SELLER_NAME
+    assert first["claim_fingerprint"] == second["claim_fingerprint"]
 
 
 def test_validator_accepts_nonconsequential_wording(direct_vm, direct_deploy):
