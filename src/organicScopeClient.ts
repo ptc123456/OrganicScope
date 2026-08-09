@@ -15,7 +15,8 @@ import type {
 } from "./types";
 import type { Eip1193Provider } from "./walletProviders";
 import {
-  clearPendingTransaction,
+  completePendingReadback,
+  guardReceiptBeforeReadback,
   loadPendingTransaction,
   savePendingTransaction,
   type PendingTransaction,
@@ -39,27 +40,61 @@ const readClient = createClient({ chain: studionet });
 
 export type WritePhase = "reconciling" | "signing" | "pending" | "consensus" | "finalized" | "readback";
 
-async function reconcilePendingWrite(onPhase?: (phase: WritePhase) => void): Promise<PendingTransaction | null> {
-  const existing = loadPendingTransaction();
-  if (!existing) return null;
-  onPhase?.("reconciling");
+async function verifyPendingReadback(pending: PendingTransaction): Promise<number> {
+  if (pending.functionName === "reassess") {
+    const listingId = pending.expected.listingId;
+    if (!listingId) throw new Error("The reassessment journal has no listing ID.");
+    const after = await getAssessmentCount(listingId);
+    if (after !== pending.expected.before + 1) {
+      throw new Error("Finalized reassessment has no exact revision readback.");
+    }
+    await getListingBundle(listingId);
+    return listingId;
+  }
+
+  const { before, listingUrl, nopId } = pending.expected;
+  if (!listingUrl || !nopId) throw new Error("The registration journal has incomplete readback intent.");
+  const after = await getTotalListings();
+  if (after <= before) throw new Error("Finalized registration has no listing readback.");
+  const newIds = Array.from(
+    { length: Math.min(after - before, 25) },
+    (_, index) => before + index + 1,
+  );
+  const candidates = await Promise.all(newIds.map(async (id) => ({ id, record: await getListing(id) })));
+  const exact = candidates.filter(({ record }) => record.listing_url === listingUrl && record.nop_id === nopId);
+  if (exact.length !== 1) throw new Error("Finalized registration readback is ambiguous; inspect the recorded hash.");
+  await getListingBundle(exact[0].id);
+  return exact[0].id;
+}
+
+async function waitForSuccessfulFinality(hash: `0x${string}`, onPhase?: (phase: WritePhase) => void): Promise<void> {
+  onPhase?.("consensus");
   const receipt = await readClient.waitForTransactionReceipt({
-    hash: existing.hash as Hash,
+    hash: hash as Hash,
     status: TransactionStatus.FINALIZED,
     interval: 10_000,
     retries: 180,
   });
-  if (receipt.statusName !== TransactionStatus.FINALIZED) {
-    throw new Error(`Recorded transaction ${existing.hash} did not reach FINALIZED.`);
-  }
-  clearPendingTransaction();
-  if (receipt.resultName !== ConsensusResult.MAJORITY_AGREE) {
-    throw new Error(`Recorded transaction reached finality with consensus ${receipt.resultName ?? "unknown"}.`);
-  }
-  if (receipt.txExecutionResultName !== ExecutionResult.FINISHED_WITH_RETURN) {
-    throw new Error("Recorded transaction finalized with an execution error; inspect it before retrying.");
-  }
-  return existing;
+  const finalized = receipt.statusName === TransactionStatus.FINALIZED;
+  guardReceiptBeforeReadback({
+    finalized,
+    consensusSucceeded: receipt.resultName === ConsensusResult.MAJORITY_AGREE,
+    executionSucceeded: receipt.txExecutionResultName === ExecutionResult.FINISHED_WITH_RETURN,
+  });
+  onPhase?.("finalized");
+}
+
+type ReconciledWrite = { pending: PendingTransaction; result: TransactionResult };
+
+async function reconcilePendingWrite(onPhase?: (phase: WritePhase) => void): Promise<ReconciledWrite | null> {
+  const existing = loadPendingTransaction();
+  if (!existing) return null;
+  onPhase?.("reconciling");
+  await waitForSuccessfulFinality(existing.hash, onPhase);
+  onPhase?.("readback");
+  const completed = await completePendingReadback(verifyPendingReadback);
+  if (!completed) throw new Error("The recorded transaction journal disappeared before readback.");
+  return { pending: completed.pending, result: { hash: completed.pending.hash, listingId: completed.result } };
 }
 
 function requireAddress(): Address {
@@ -165,15 +200,11 @@ export async function ensureStudionet(provider: Eip1193Provider): Promise<void> 
 async function finalizedWrite(
   provider: Eip1193Provider,
   account: `0x${string}`,
-  functionName: string,
+  functionName: PendingTransaction["functionName"],
   args: (string | bigint)[],
+  expected: PendingTransaction["expected"],
   onPhase?: (phase: WritePhase) => void,
 ): Promise<`0x${string}`> {
-  onPhase?.("reconciling");
-  const reconciled = await reconcilePendingWrite(onPhase);
-  if (reconciled) {
-    throw new Error(`Recorded transaction ${reconciled.hash} finalized successfully. No duplicate write was sent; refresh the contract state.`);
-  }
   await ensureStudionet(provider);
   onPhase?.("signing");
   const writeClient = createClient({
@@ -187,26 +218,9 @@ async function finalizedWrite(
     args,
     value: 0n,
   }) as Hash;
-  savePendingTransaction({ hash: hash as `0x${string}`, functionName, account, startedAt: new Date().toISOString() });
+  savePendingTransaction({ hash: hash as `0x${string}`, functionName, account, startedAt: new Date().toISOString(), expected });
   onPhase?.("pending");
-  onPhase?.("consensus");
-  const receipt = await readClient.waitForTransactionReceipt({
-    hash,
-    status: TransactionStatus.FINALIZED,
-    interval: 10_000,
-    retries: 180,
-  });
-  if (receipt.statusName !== TransactionStatus.FINALIZED) {
-    throw new Error("Transaction did not reach FINALIZED.");
-  }
-  clearPendingTransaction();
-  onPhase?.("finalized");
-  if (receipt.resultName !== ConsensusResult.MAJORITY_AGREE) {
-    throw new Error(`Validator consensus was ${receipt.resultName ?? "unknown"}.`);
-  }
-  if (receipt.txExecutionResultName !== ExecutionResult.FINISHED_WITH_RETURN) {
-    throw new Error("Leader execution did not finish successfully.");
-  }
+  await waitForSuccessfulFinality(hash as `0x${string}`, onPhase);
   return hash as `0x${string}`;
 }
 
@@ -217,25 +231,24 @@ export async function registerAndAssess(
   nopId: string,
   onPhase?: (phase: WritePhase) => void,
 ): Promise<TransactionResult> {
-  const before = await getTotalListings();
-  const hash = await finalizedWrite(provider, account, "register_and_assess", [listingUrl, nopId], onPhase);
-  onPhase?.("readback");
-  const after = await getTotalListings();
-  if (after <= before) throw new Error("Finalized write has no listing readback.");
-
-  const newIds = Array.from(
-    { length: Math.min(after - before, 25) },
-    (_, index) => before + index + 1,
-  );
-  const candidates = await Promise.all(newIds.map(async (id) => ({ id, record: await getListing(id) })));
-  const exact = candidates.filter(({ record }) =>
-    record.listing_url === listingUrl && record.nop_id === nopId,
-  );
-  if (exact.length !== 1) {
-    throw new Error("Finalized write is ambiguous; enter the returned listing ID manually.");
+  const reconciled = await reconcilePendingWrite(onPhase);
+  if (reconciled) {
+    if (reconciled.pending.functionName === "register_and_assess") return reconciled.result;
+    throw new Error(`Recovered ${reconciled.pending.functionName} transaction ${reconciled.pending.hash}; no new write was sent.`);
   }
-  await getListingBundle(exact[0].id);
-  return { hash, listingId: exact[0].id };
+  const before = await getTotalListings();
+  const hash = await finalizedWrite(
+    provider,
+    account,
+    "register_and_assess",
+    [listingUrl, nopId],
+    { before, listingUrl, nopId },
+    onPhase,
+  );
+  onPhase?.("readback");
+  const completed = await completePendingReadback(verifyPendingReadback);
+  if (!completed) throw new Error("Transaction journal disappeared before registration readback.");
+  return { hash, listingId: completed.result };
 }
 
 export async function reassessListing(
@@ -244,11 +257,22 @@ export async function reassessListing(
   listingId: number,
   onPhase?: (phase: WritePhase) => void,
 ): Promise<TransactionResult> {
+  const reconciled = await reconcilePendingWrite(onPhase);
+  if (reconciled) {
+    if (reconciled.pending.functionName === "reassess") return reconciled.result;
+    throw new Error(`Recovered ${reconciled.pending.functionName} transaction ${reconciled.pending.hash}; no new write was sent.`);
+  }
   const before = await getAssessmentCount(listingId);
-  const hash = await finalizedWrite(provider, account, "reassess", [BigInt(listingId)], onPhase);
+  const hash = await finalizedWrite(
+    provider,
+    account,
+    "reassess",
+    [BigInt(listingId)],
+    { before, listingId },
+    onPhase,
+  );
   onPhase?.("readback");
-  const after = await getAssessmentCount(listingId);
-  if (after !== before + 1) throw new Error("Finalized write has no exact revision readback.");
-  await getListingBundle(listingId);
-  return { hash, listingId };
+  const completed = await completePendingReadback(verifyPendingReadback);
+  if (!completed) throw new Error("Transaction journal disappeared before reassessment readback.");
+  return { hash, listingId: completed.result };
 }

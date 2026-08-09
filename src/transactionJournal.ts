@@ -1,19 +1,41 @@
-export interface PendingTransaction {
+export type PendingTransaction = {
   hash: `0x${string}`;
-  functionName: string;
-  account: string;
+  functionName: "register_and_assess" | "reassess";
+  account: `0x${string}`;
   startedAt: string;
-}
+  expected: {
+    before: number;
+    listingId?: number;
+    listingUrl?: string;
+    nopId?: string;
+  };
+};
 
 export const PENDING_TRANSACTION_KEY = "organicscope.pending-write.v1";
 
+function isPendingTransaction(value: unknown): value is PendingTransaction {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Partial<PendingTransaction>;
+  const expected = item.expected;
+  return /^0x[0-9a-f]+$/i.test(item.hash ?? "")
+    && (item.functionName === "register_and_assess" || item.functionName === "reassess")
+    && /^0x[0-9a-f]{40}$/i.test(item.account ?? "")
+    && typeof item.startedAt === "string"
+    && Boolean(expected)
+    && Number.isSafeInteger(expected?.before)
+    && (expected?.before ?? -1) >= 0;
+}
+
 export function loadPendingTransaction(storage: Storage = window.localStorage): PendingTransaction | null {
+  const raw = storage.getItem(PENDING_TRANSACTION_KEY);
+  if (raw === null) return null;
   try {
-    const raw = storage.getItem(PENDING_TRANSACTION_KEY);
-    return raw ? JSON.parse(raw) as PendingTransaction : null;
+    const parsed: unknown = JSON.parse(raw);
+    if (isPendingTransaction(parsed)) return parsed;
   } catch {
-    return null;
+    // The explicit error below keeps malformed persistence fail-closed.
   }
+  throw new Error("The saved transaction journal is malformed. Inspect and clear it before submitting another write.");
 }
 
 export function savePendingTransaction(value: PendingTransaction, storage: Storage = window.localStorage): void {
@@ -22,4 +44,30 @@ export function savePendingTransaction(value: PendingTransaction, storage: Stora
 
 export function clearPendingTransaction(storage: Storage = window.localStorage): void {
   storage.removeItem(PENDING_TRANSACTION_KEY);
+}
+
+export function guardReceiptBeforeReadback(
+  receipt: { finalized: boolean; consensusSucceeded: boolean; executionSucceeded: boolean },
+  storage: Storage = window.localStorage,
+): void {
+  if (!receipt.finalized) throw new Error("Transaction did not reach FINALIZED.");
+  if (!receipt.consensusSucceeded) {
+    clearPendingTransaction(storage);
+    throw new Error("Transaction finalized without validator agreement.");
+  }
+  if (!receipt.executionSucceeded) {
+    clearPendingTransaction(storage);
+    throw new Error("Transaction finalized with an execution error.");
+  }
+}
+
+export async function completePendingReadback<T>(
+  readback: (pending: PendingTransaction) => Promise<T>,
+  storage: Storage = window.localStorage,
+): Promise<{ pending: PendingTransaction; result: T } | null> {
+  const pending = loadPendingTransaction(storage);
+  if (!pending) return null;
+  const result = await readback(pending);
+  clearPendingTransaction(storage);
+  return { pending, result };
 }

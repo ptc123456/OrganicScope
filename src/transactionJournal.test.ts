@@ -1,34 +1,65 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  clearPendingTransaction,
+  completePendingReadback,
+  guardReceiptBeforeReadback,
   loadPendingTransaction,
   PENDING_TRANSACTION_KEY,
   savePendingTransaction,
+  type PendingTransaction,
 } from "./transactionJournal";
 
-const pending = {
-  hash: "0x1234567890abcdef" as `0x${string}`,
+const pending: PendingTransaction = {
+  hash: "0x1234567890abcdef",
   functionName: "register_and_assess",
   account: "0x277bf20771129ae224042d23b0311c1ac5a9ac1b",
   startedAt: "2026-08-09T00:00:00.000Z",
+  expected: { before: 0, listingUrl: "https://example.com/product", nopId: "9092131601" },
 };
 
 describe("transaction journal", () => {
   beforeEach(() => window.localStorage.clear());
 
-  it("persists the hash needed to resume after a restart", () => {
+  it("persists the hash and readback intent needed after restart", () => {
     savePendingTransaction(pending);
     expect(loadPendingTransaction()).toEqual(pending);
   });
 
-  it("fails closed on malformed persisted state", () => {
+  it("blocks a new write when persisted state is malformed", () => {
     window.localStorage.setItem(PENDING_TRANSACTION_KEY, "not-json");
+    expect(() => loadPendingTransaction()).toThrow("journal is malformed");
+  });
+
+  it("retains the hash when authoritative readback fails", async () => {
+    savePendingTransaction(pending);
+    await expect(completePendingReadback(async () => {
+      throw new Error("transient RPC failure");
+    })).rejects.toThrow("transient RPC failure");
+    expect(loadPendingTransaction()).toEqual(pending);
+  });
+
+  it("retains the hash while finality is unresolved", () => {
+    savePendingTransaction(pending);
+    expect(() => guardReceiptBeforeReadback({ finalized: false, consensusSucceeded: false, executionSucceeded: false })).toThrow("FINALIZED");
+    expect(loadPendingTransaction()).toEqual(pending);
+  });
+
+  it("clears a terminal failed transaction so it cannot be mistaken for pending", () => {
+    savePendingTransaction(pending);
+    expect(() => guardReceiptBeforeReadback({ finalized: true, consensusSucceeded: false, executionSucceeded: false })).toThrow("validator agreement");
     expect(loadPendingTransaction()).toBeNull();
   });
 
-  it("clears only after terminal reconciliation", () => {
+  it("retains a successful finalized hash until readback completes", () => {
     savePendingTransaction(pending);
-    clearPendingTransaction();
+    guardReceiptBeforeReadback({ finalized: true, consensusSucceeded: true, executionSucceeded: true });
+    expect(loadPendingTransaction()).toEqual(pending);
+  });
+
+  it("clears the hash only after authoritative readback succeeds", async () => {
+    savePendingTransaction(pending);
+    const readback = vi.fn().mockResolvedValue(1);
+    await expect(completePendingReadback(readback)).resolves.toEqual({ pending, result: 1 });
+    expect(readback).toHaveBeenCalledWith(pending);
     expect(loadPendingTransaction()).toBeNull();
   });
 });
