@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 html { overflow-x: clip; scroll-behavior: smooth; }
 body { min-width: 0; margin: 0; overflow-x: clip; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); line-height: 1.55; }
-button, input { font: inherit; }
+button, input, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; text-underline-offset: 0.2em; }
 a:active { color: var(--color-focus); }
@@ -39,11 +39,12 @@ h3 { font-size: var(--text-lg); }
 .dialog-heading { position: relative; padding-right: var(--space-2xl); }
 .dialog-heading .icon-button { position: absolute; top: 0; right: 0; }
 label { display: grid; gap: var(--space-xs); margin-top: var(--space-lg); color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 700; }
-input { width: 100%; min-height: var(--control-height); padding: 0 var(--space-md); border: var(--rule) solid var(--color-rule-2); border-radius: var(--radius-control); outline: 2px solid transparent; outline-offset: 1px; background: var(--color-paper); color: var(--color-ink); }
-input::placeholder { color: var(--color-muted); }
-input:hover { border-color: var(--color-accent); }
-input:focus-visible { border-color: var(--color-focus); outline: 2px solid var(--color-focus); outline-offset: 1px; }
-input:disabled { cursor: not-allowed; opacity: 0.55; background: var(--color-paper-2); }
+input, textarea { width: 100%; min-height: var(--control-height); padding: 0 var(--space-md); border: var(--rule) solid var(--color-rule-2); border-radius: var(--radius-control); outline: 2px solid transparent; outline-offset: 1px; background: var(--color-paper); color: var(--color-ink); }
+textarea { min-height: 6rem; padding-block: var(--space-sm); resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--color-muted); }
+input:hover, textarea:hover { border-color: var(--color-accent); }
+input:focus-visible, textarea:focus-visible { border-color: var(--color-focus); outline: 2px solid var(--color-focus); outline-offset: 1px; }
+input:disabled, textarea:disabled { cursor: not-allowed; opacity: 0.55; background: var(--color-paper-2); }
 .field-note, .muted { color: var(--color-muted); font-size: var(--text-sm); }
 .field-note { max-width: 62ch; margin: var(--space-sm) 0 var(--space-lg); }
 .button { min-height: var(--control-height); padding: 0 var(--space-lg); border: var(--rule) solid transparent; border-radius: var(--radius-control); font-weight: 700; white-space: nowrap; cursor: pointer; transition: background var(--dur-micro), color var(--dur-micro), border-color var(--dur-micro), transform var(--dur-micro); }

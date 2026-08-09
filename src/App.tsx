@@ -14,10 +14,14 @@ import { subscribeWalletLifecycle, type WalletProviderChoice } from "./walletPro
 
 const DEMO_URL = "https://wildlyorganic.com/products/popcorn-oil-butter-alternative";
 const DEMO_NOP = "9092131601";
+const DEMO_SELLER = "Wildly Organic";
+const DEMO_PRODUCT = "Butter Alternative";
+const DEMO_SKU = "BALT14";
+const DEMO_CLAIM = "USDA Certified Organic";
 
 const OUTCOME_COPY: Record<Outcome, { label: string; detail: string; tone: string }> = {
   SUPPORTED_BY_RECORD: { label: "Supported by record", detail: "Current public evidence supports the frozen listing claim.", tone: "success" },
-  OPERATION_IDENTITY_MISMATCH: { label: "Operation mismatch", detail: "The named listing party does not match the cited certified operation.", tone: "error" },
+  OPERATION_IDENTITY_MISMATCH: { label: "Claim or operation mismatch", detail: "The frozen listing identity or named party conflicts with the two public sources.", tone: "error" },
   STATUS_INVALID: { label: "Status invalid", detail: "The operation or relevant scope is not currently certified.", tone: "error" },
   SCOPE_OR_PRODUCT_MISMATCH: { label: "Scope mismatch", detail: "The certified scope does not support the advertised product category.", tone: "error" },
   PRODUCT_MAPPING_AMBIGUOUS: { label: "Mapping ambiguous", detail: "The public wording is not strong enough for a supported signal.", tone: "warning" },
@@ -39,6 +43,10 @@ export default function App() {
   const [walletChain, setWalletChain] = useState<string | null>(null);
   const [listingUrl, setListingUrl] = useState(DEMO_URL);
   const [nopId, setNopId] = useState(DEMO_NOP);
+  const [sellerName, setSellerName] = useState(DEMO_SELLER);
+  const [productName, setProductName] = useState(DEMO_PRODUCT);
+  const [skuVariant, setSkuVariant] = useState(DEMO_SKU);
+  const [organicClaim, setOrganicClaim] = useState(DEMO_CLAIM);
   const [lookupId, setLookupId] = useState("");
   const [bundle, setBundle] = useState<ListingBundle | null>(null);
   const [busy, setBusy] = useState<"register" | "lookup" | "reassess" | "">("");
@@ -160,7 +168,18 @@ export default function App() {
     setNotice("Preparing transaction lifecycle…");
     setBusy("register");
     try {
-      const result = await registerAndAssess(selected.choice.provider, selected.account, listingUrl.trim(), nopId.trim(), phaseNotice, setActiveHash);
+      const result = await registerAndAssess(
+        selected.choice.provider,
+        selected.account,
+        listingUrl.trim(),
+        nopId.trim(),
+        sellerName.trim(),
+        productName.trim(),
+        skuVariant.trim(),
+        organicClaim.trim(),
+        phaseNotice,
+        setActiveHash,
+      );
       await load(result.listingId);
       setNotice(`Finalized and verified. Listing #${result.listingId} was read back from Studionet.`);
     } catch (reason) {
@@ -252,9 +271,13 @@ export default function App() {
             <div className="panel-heading"><p className="eyebrow">New assessment</p><h2>Freeze a listing claim</h2></div>
             <label>Public product URL<input type="url" value={listingUrl} onChange={(event) => setListingUrl(event.target.value)} placeholder="https://seller.example/product" required /></label>
             <label>USDA NOP operation ID<input inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={nopId} onChange={(event) => setNopId(event.target.value.replace(/\D/g, ""))} placeholder="10 digits" required /></label>
-            <p className="field-note">The official USDA profile URL is derived in the contract. Mirrors cannot be submitted as evidence. After signing, the saved transaction continues through consensus even if you leave this page.</p>
+            <label>Seller or brand named on listing<input maxLength={160} value={sellerName} onChange={(event) => setSellerName(event.target.value)} required /></label>
+            <label>Exact product name<input maxLength={240} value={productName} onChange={(event) => setProductName(event.target.value)} required /></label>
+            <label>SKU or variant <span>(optional)</span><input maxLength={120} value={skuVariant} onChange={(event) => setSkuVariant(event.target.value)} /></label>
+            <label>Exact public organic claim<textarea maxLength={600} value={organicClaim} onChange={(event) => setOrganicClaim(event.target.value)} required /></label>
+            <p className="field-note">These caller-declared fields are frozen on-chain but remain untrusted until validators confirm them against the listing and the contract-derived USDA profile. After signing, the saved transaction continues through consensus even if you leave.</p>
             <button className="button button-primary" type="submit" disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "register" ? "Tracking transaction…" : "Register & assess"}</button>
-            <button className="text-button" type="button" onClick={() => { setListingUrl(DEMO_URL); setNopId(DEMO_NOP); }}>Restore verified demo inputs</button>
+            <button className="text-button" type="button" onClick={() => { setListingUrl(DEMO_URL); setNopId(DEMO_NOP); setSellerName(DEMO_SELLER); setProductName(DEMO_PRODUCT); setSkuVariant(DEMO_SKU); setOrganicClaim(DEMO_CLAIM); }}>Restore verified demo inputs</button>
           </form>
 
           <section className="lookup-panel panel">
@@ -278,28 +301,28 @@ export default function App() {
 
             <div className="evidence-grid">
               <article className="evidence-card listing-evidence">
-                <div className="evidence-label"><span>Listing evidence</span><a {...external(bundle.listing.listing_url)}>Open source ↗</a></div>
-                <h3>{bundle.current.listing_title || "Title unavailable"}</h3>
-                <dl><div><dt>Brand</dt><dd>{bundle.current.listing_brand || "Not found"}</dd></div><div><dt>SKU</dt><dd>{bundle.current.listing_sku || "Not found"}</dd></div><div><dt>Claim</dt><dd>{bundle.current.organic_claim || "Not found"}</dd></div><div><dt>Product basis</dt><dd>{bundle.current.product_basis || "Not found"}</dd></div></dl>
-                <p className="fingerprint"><span>Fact hash</span><code title={bundle.current.listing_fingerprint}>{shortHash(bundle.current.listing_fingerprint)}</code></p>
+                <div className="evidence-label"><span>Frozen caller claim</span><a {...external(bundle.listing.listing_url)}>Open listing ↗</a></div>
+                <h3>{bundle.listing.product_name}</h3>
+                <dl><div><dt>Seller / brand</dt><dd>{bundle.listing.seller_name}</dd></div><div><dt>SKU / variant</dt><dd>{bundle.listing.sku_variant || "Not supplied"}</dd></div><div><dt>Organic claim</dt><dd>{bundle.listing.organic_claim}</dd></div><div><dt>Validation status</dt><dd>{bundle.current.identity_match || "UNRESOLVED"}</dd></div></dl>
+                <p className="fingerprint"><span>Claim hash</span><code title={bundle.listing.claim_fingerprint}>{shortHash(bundle.listing.claim_fingerprint)}</code></p>
               </article>
               <div className="evidence-rail" aria-hidden="true"><span>{bundle.current.product_mapping}</span></div>
               <article className="evidence-card usda-evidence">
                 <div className="evidence-label"><span>Official USDA record</span><a {...external(`https://organic.ams.usda.gov/Integrity/CP/OPP?nopid=${bundle.current.nop_id}`)}>Open source ↗</a></div>
-                <h3>{bundle.current.operation_name || "Operation unavailable"}</h3>
-                <dl><div><dt>NOP ID</dt><dd>{bundle.current.nop_id}</dd></div><div><dt>Operation status</dt><dd>{bundle.current.operation_status || "Not found"}</dd></div><div><dt>Relevant scope</dt><dd>{bundle.current.scope_name} · {bundle.current.scope_status}</dd></div><div><dt>Certified products</dt><dd>{bundle.current.certified_product_summary || "Not found"}</dd></div><div><dt>Official revision</dt><dd>{bundle.current.official_revision || "Not found"}</dd></div></dl>
-                <p className="fingerprint"><span>Fact hash</span><code title={bundle.current.usda_evidence_fingerprint}>{shortHash(bundle.current.usda_evidence_fingerprint)}</code></p>
+                <h3>NOP operation {bundle.current.nop_id}</h3>
+                <dl><div><dt>Operation status</dt><dd>{bundle.current.operation_status || "Not found"} · {bundle.current.operation_status_effective_date || "date unavailable"}</dd></div><div><dt>Relevant scope</dt><dd>{bundle.current.scope_name || "Not found"} · {bundle.current.scope_status || "Not found"}</dd></div><div><dt>Scope effective</dt><dd>{bundle.current.scope_effective_date || "Not found"}</dd></div><div><dt>Official revision</dt><dd>{bundle.current.official_revision || "Not found"}</dd></div></dl>
+                <p className="fingerprint"><span>Decision hash</span><code title={bundle.current.decision_fingerprint}>{shortHash(bundle.current.decision_fingerprint)}</code></p>
               </article>
             </div>
 
             <section className="reasoning-panel panel">
-              <div><p className="eyebrow">Consensus rationale</p><h2>Why this signal was written</h2></div>
-              <div className="reasoning-copy"><p>{bundle.current.explanation || "No explanation was available."}</p><dl><div><dt>Identity relation</dt><dd>{bundle.current.identity_match || "UNRESOLVED"}</dd></div><div><dt>Product mapping</dt><dd>{bundle.current.product_mapping || "UNRESOLVED"}</dd></div><div><dt>History relation</dt><dd>{bundle.current.history_relation}</dd></div><div><dt>Evidence complete</dt><dd>{bundle.current.evidence_complete ? "YES" : "NO"}</dd></div></dl></div>
+              <div><p className="eyebrow">Consensus decision</p><h2>Why this signal was written</h2></div>
+              <div className="reasoning-copy"><p>{bundle.current.explanation || "No supporting narrative was available."}</p><dl><div><dt>Frozen claim + operation identity</dt><dd>{bundle.current.identity_match || "UNRESOLVED"}</dd></div><div><dt>Product-to-scope mapping</dt><dd>{bundle.current.product_mapping || "UNRESOLVED"}</dd></div><div><dt>History relation</dt><dd>{bundle.current.history_relation}</dd></div><div><dt>Evidence complete</dt><dd>{bundle.current.evidence_complete ? "YES" : "NO"}</dd></div></dl></div>
             </section>
 
             <section className="history-section" id="history">
               <div className="section-heading"><div><p className="eyebrow">Append-only trail</p><h2>Assessment history</h2></div><button className="button button-dark" type="button" onClick={reassess} disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "reassess" ? "Deep recheck running…" : "Run deep evidence recheck"}</button></div>
-              <ol className="history-list">{history.map((item) => <li key={item.revision_index}><span className={`history-status verdict-${OUTCOME_COPY[item.outcome].tone}`} /><div><strong>Revision {item.revision_index} · {OUTCOME_COPY[item.outcome].label}</strong><p>USDA revision {item.official_revision || "unavailable"} · {item.scope_name || "scope unresolved"}</p></div><code>{shortHash(item.usda_evidence_fingerprint)}</code></li>)}</ol>
+              <ol className="history-list">{history.map((item) => <li key={item.revision_index}><span className={`history-status verdict-${OUTCOME_COPY[item.outcome].tone}`} /><div><strong>Revision {item.revision_index} · {OUTCOME_COPY[item.outcome].label}</strong><p>USDA revision {item.official_revision || "unavailable"} · {item.scope_name || "scope unresolved"}</p></div><code>{shortHash(item.decision_fingerprint)}</code></li>)}</ol>
             </section>
           </section>
         ) : (

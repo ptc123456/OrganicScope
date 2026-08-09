@@ -12,6 +12,11 @@ export type Outcome = (typeof OUTCOMES)[number];
 export interface ListingRecord {
   listing_url: string;
   nop_id: string;
+  seller_name: string;
+  product_name: string;
+  sku_variant: string;
+  organic_claim: string;
+  claim_fingerprint: string;
 }
 
 export interface Assessment {
@@ -20,28 +25,18 @@ export interface Assessment {
   outcome: Outcome;
   listing_url: string;
   nop_id: string;
-  listing_title: string;
-  listing_brand: string;
-  listing_sku: string;
-  organic_claim: string;
-  product_basis: string;
-  operation_name: string;
+  claim_fingerprint: string;
   operation_status: string;
   operation_status_effective_date: string;
   scope_name: string;
   scope_status: string;
   scope_effective_date: string;
-  certified_product_summary: string;
-  certifier: string;
   official_revision: string;
   identity_match: "MATCH" | "MISMATCH" | "AMBIGUOUS" | "";
   product_mapping: "MATCH" | "MISMATCH" | "AMBIGUOUS" | "";
   history_relation: "INITIAL" | "UNCHANGED" | "MATERIAL_CHANGE" | "AMBIGUOUS";
-  mapping_basis: string;
   explanation: string;
   evidence_complete: boolean;
-  listing_fingerprint: string;
-  usda_evidence_fingerprint: string;
   decision_fingerprint: string;
   consensus_fingerprint: string;
 }

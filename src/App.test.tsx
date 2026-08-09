@@ -21,4 +21,13 @@ describe("OrganicScope pre-deployment surface", () => {
     expect(screen.getByRole("dialog", { name: "Choose a wallet" })).not.toBeNull();
     expect(screen.getByText("No wallet providers found.")).not.toBeNull();
   });
+
+  it("shows the complete frozen claim instead of deriving identity from one model", () => {
+    render(<App />);
+
+    expect(screen.getByDisplayValue("Wildly Organic")).not.toBeNull();
+    expect(screen.getByDisplayValue("Butter Alternative")).not.toBeNull();
+    expect(screen.getByDisplayValue("BALT14")).not.toBeNull();
+    expect(screen.getByDisplayValue("USDA Certified Organic")).not.toBeNull();
+  });
 });

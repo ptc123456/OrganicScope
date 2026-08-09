@@ -2,16 +2,22 @@ export type PendingTransaction = {
   hash: `0x${string}`;
   functionName: "register_and_assess" | "reassess";
   account: `0x${string}`;
+  contractAddress: `0x${string}`;
+  chainId: number;
   startedAt: string;
   expected: {
     before: number;
     listingId?: number;
     listingUrl?: string;
     nopId?: string;
+    sellerName?: string;
+    productName?: string;
+    skuVariant?: string;
+    organicClaim?: string;
   };
 };
 
-export const PENDING_TRANSACTION_KEY = "organicscope.pending-write.v1";
+export const PENDING_TRANSACTION_KEY = "organicscope.pending-write.v2";
 
 function isPendingTransaction(value: unknown): value is PendingTransaction {
   if (!value || typeof value !== "object") return false;
@@ -20,6 +26,9 @@ function isPendingTransaction(value: unknown): value is PendingTransaction {
   const baseValid = /^0x[0-9a-f]+$/i.test(item.hash ?? "")
     && (item.functionName === "register_and_assess" || item.functionName === "reassess")
     && /^0x[0-9a-f]{40}$/i.test(item.account ?? "")
+    && /^0x[0-9a-f]{40}$/i.test(item.contractAddress ?? "")
+    && Number.isSafeInteger(item.chainId)
+    && (item.chainId ?? 0) > 0
     && typeof item.startedAt === "string"
     && Boolean(expected)
     && Number.isSafeInteger(expected?.before)
@@ -28,7 +37,12 @@ function isPendingTransaction(value: unknown): value is PendingTransaction {
   if (item.functionName === "reassess") {
     return Number.isSafeInteger(expected.listingId) && (expected.listingId ?? 0) >= 1;
   }
-  return typeof expected.listingUrl === "string" && typeof expected.nopId === "string";
+  return typeof expected.listingUrl === "string"
+    && typeof expected.nopId === "string"
+    && typeof expected.sellerName === "string"
+    && typeof expected.productName === "string"
+    && typeof expected.skuVariant === "string"
+    && typeof expected.organicClaim === "string";
 }
 
 export function loadPendingTransaction(storage: Storage = window.localStorage): PendingTransaction | null {
@@ -57,6 +71,10 @@ export function pendingMatchesRequest(
     listingId?: number;
     listingUrl?: string;
     nopId?: string;
+    sellerName?: string;
+    productName?: string;
+    skuVariant?: string;
+    organicClaim?: string;
   },
 ): boolean {
   if (pending.functionName !== request.functionName) return false;
@@ -64,7 +82,11 @@ export function pendingMatchesRequest(
     return pending.expected.listingId === request.listingId;
   }
   return pending.expected.listingUrl === request.listingUrl
-    && pending.expected.nopId === request.nopId;
+    && pending.expected.nopId === request.nopId
+    && pending.expected.sellerName === request.sellerName
+    && pending.expected.productName === request.productName
+    && pending.expected.skuVariant === request.skuVariant
+    && pending.expected.organicClaim === request.organicClaim;
 }
 
 export function isFinalizedOrThrowTerminal(

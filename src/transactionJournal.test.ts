@@ -15,8 +15,18 @@ const pending: PendingTransaction = {
   hash: "0x1234567890abcdef",
   functionName: "register_and_assess",
   account: "0x277bf20771129ae224042d23b0311c1ac5a9ac1b",
+  contractAddress: "0x1111111111111111111111111111111111111111",
+  chainId: 61999,
   startedAt: "2026-08-09T00:00:00.000Z",
-  expected: { before: 0, listingUrl: "https://example.com/product", nopId: "9092131601" },
+  expected: {
+    before: 0,
+    listingUrl: "https://example.com/product",
+    nopId: "9092131601",
+    sellerName: "Example Seller",
+    productName: "Example Product",
+    skuVariant: "SKU-1",
+    organicClaim: "USDA Certified Organic",
+  },
 };
 
 describe("transaction journal", () => {
@@ -85,16 +95,24 @@ describe("transaction journal", () => {
     expect(() => didAppendAssessment(1, 3)).toThrow("append-or-noop");
   });
 
-  it("binds recovered registration to the exact URL and NOP ID", () => {
+  it("binds recovered registration to the complete frozen claim intent", () => {
     expect(pendingMatchesRequest(pending, {
       functionName: "register_and_assess",
       listingUrl: "https://example.com/product",
       nopId: "9092131601",
+      sellerName: "Example Seller",
+      productName: "Example Product",
+      skuVariant: "SKU-1",
+      organicClaim: "USDA Certified Organic",
     })).toBe(true);
     expect(pendingMatchesRequest(pending, {
       functionName: "register_and_assess",
-      listingUrl: "https://example.com/other",
+      listingUrl: "https://example.com/product",
       nopId: "9092131601",
+      sellerName: "Example Seller",
+      productName: "Example Product",
+      skuVariant: "SKU-1",
+      organicClaim: "Certified Organic",
     })).toBe(false);
   });
 
