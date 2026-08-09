@@ -2,24 +2,24 @@
 
 ## PRE_DEPLOY candidate revision
 
-- Deployable source commit: `59c2bf10a704da8e0855d0e17edb77fc4c19a42a`
-- Reviewed code commit: `59c2bf10a704da8e0855d0e17edb77fc4c19a42a`
-- Hash input: UTF-8 bytes emitted by `git show 59c2bf10a704da8e0855d0e17edb77fc4c19a42a:contracts/organic_scope.py`
-- SHA-256: `9cd75b343a9c67cd4d0c9e36a94b6018b0f750a74f518e2ce6e3ceb00645feb9`
+- Deployable source commit: `ac66497c648cb35c014adf09855079e9cf010d09`
+- Reviewed code commit: `ac66497c648cb35c014adf09855079e9cf010d09`
+- Hash input: UTF-8 bytes emitted by `git show ac66497c648cb35c014adf09855079e9cf010d09:contracts/organic_scope.py`
+- SHA-256: `ce35726c452c3b81e4a892fda769d1430780ad8447a7b794e47cd94acc0db7cd`
 - Private candidate specification: `SPECIFICATION.md`
-- Specification SHA-256: `e3c336639daf095d6b644c66f52b97a2d619dc6be7578a131f378fae91291a72`
+- Specification SHA-256: `94a7e606b24e7bcd30908f20f401060ecbfdbd8be63c7957cffebcdefa9ad7a1`
 - Network: Studionet, chain ID `61999`
 - Deployment classification: `INTENTIONALLY_FROZEN`; upgrader: none
 - Selected self-deployment wallet: `0x277bf20771129ae224042d23b0311c1ac5a9ac1b`
 
-The user confirmed that the frozen decision is understood and only the user will sign Studionet deployments. The PRE_DEPLOY approval for `fc4e7cec2deb35b917c9e87a14276d67a7954e90` and its deployment authorization were invalidated by this performance-remediation source change. This candidate requires fresh exact-revision PRE_DEPLOY approval and user authorization before deployment.
+The user confirmed that the frozen decision is understood and only the user will sign Studionet deployments. The anonymous `CHANGES REQUIRED` verdict for `12836a4aed594374b4b22985d2bb159a8edbf54c` is superseded only by the blocker closures in this new package; it is not an approval. This candidate requires fresh exact-revision PRE_DEPLOY approval and user authorization before deployment.
 
 ## Reproducible checks
 
 - `.venv-wsl/bin/python -m pip check` → no broken requirements.
-- `PYTHONUTF8=1 .venv-wsl/bin/gltest tests/direct/ -q` → 54 passed, including custom-validator consequence projection, successful unchanged no-op, historical identity-change paths, ASCII and Unicode numeric IPv4 aliases, and invalid port ranges; `cloudpickle==3.1.2` is dev-only.
+- `PYTHONUTF8=1 .venv-wsl/bin/gltest tests/direct/ -q` → 58 passed, including material-punctuation and long-prefix projection conflicts, ASCII-only NOP IDs, successful unchanged no-op, historical identity-change paths, public-host aliases, and invalid port ranges; `cloudpickle==3.1.2` is dev-only.
 - `PYTHONUTF8=1 .venv-wsl/bin/genvm-lint check contracts/organic_scope.py --json` → lint passed 3; validation passed; 8 methods, 6 views, 2 writes, no constructor arguments; informational I200 only.
-- `npm test -- --run` → 3 files and 15 tests passed.
+- `npm test -- --run` → 3 files and 19 tests passed.
 - `npm run build` → TypeScript and Vite build passed; non-blocking SDK chunk-size warning only.
 
 ## PRE_DEPLOY controls
@@ -30,10 +30,11 @@ The user confirmed that the frozen decision is understood and only the user will
 | Deployment authorization | User-selected wallet is recorded; fresh exact-revision confirmation remains required before deployment. |
 | Recovery manifest/runbooks | `docs/DEPLOYMENT_MANIFEST.template.json` and both reset procedures in `docs/RECOVERY.md`. |
 | Source-hash ambiguity | Exact Git object input, command, and digest above. |
-| Restart-safe writes | `src/organicScopeClient.ts` persists and exposes the hash before waiting, reconciles it before retry, and clears it only after authoritative readback. Reassessment readback accepts exactly one append or an exact unchanged no-op. Malformed persistence and ambiguous counts block new writes. Tests cover journal recovery and append/no-op count classification. |
+| Restart-safe writes | `src/organicScopeClient.ts` persists and exposes the hash before waiting. Manual bounded polling observes every status instead of waiting only for `FINALIZED`; canceled, undetermined, leader-timeout, and validator-timeout states clear the journal. Unresolved network/finality states retain it. A recovered result is reused only when method plus listing/NOP intent match exactly; a different request must retry after recovery. Reassessment readback accepts exactly one append or an exact unchanged no-op. Tests cover intent mismatch, terminal cleanup, unresolved retention, journal recovery, and append/no-op count classification. |
 | Wallet lifecycle | `src/App.tsx` handles account, chain, and disconnect events and exposes switch/disconnect recovery; event tests are in `src/walletProviders.test.ts`. |
 | Public URL boundary | Raw DNS labels are restricted to ASCII letters, digits, and hyphens; Unicode labels, including numeric aliases normalized by IDNA, are rejected, while legitimate internationalized domains must be supplied in canonical ASCII/punycode form. The standard `ipaddress` parser rejects non-global IPv4/IPv6 literals and legacy hexadecimal/noncanonical numeric aliases; credentials, ports outside `1..65535`, reserved local hostnames, and invalid syntax also fail closed. Direct tests cover the rejection matrix. |
-| Consensus identity boundary | Each validator independently refetches both sources and performs one extraction. A deterministic projection requires exact consequence/status/date/revision/history agreement plus punctuation/case-normalized listing, operation, scope, SKU/variant, claim, and certifier identities. Direct tests prove prose-only variation passes while every bound identity conflict fails. |
+| Consensus identity boundary | Each validator independently refetches both sources and performs one extraction. The deterministic projection requires exact consequence/status/date/revision/history agreement plus field-length-aware listing, operation, scope, SKU/variant, claim, and certifier identities. Only case and whitespace normalize; material punctuation remains significant. Tests reject differences after character 240 in a 600-character claim, `100% organic` versus `100 organic`, and `AB-12` versus `AB12`, while case-only variation passes. |
+| Canonical NOP ID boundary | Contract input accepts exactly ten ASCII decimal characters. Fullwidth Unicode digits fail before nondeterministic execution and leave zero state. |
 | Calendar-date boundary | `_canonical_date` uses deterministic calendar validation, including month lengths and leap years; direct tests cover valid ISO/US forms and invalid dates fail closed. |
 | Reassessment history boundary | Leader and validators independently classify current evidence against the previous accepted identity. `UNCHANGED` returns the prior revision as a successful no-op; material changes append; ambiguity appends `UNRESOLVED`. Tests cover SKU, certifier, operation, scope, official revision, prose drift, and invalid classification. |
 | Latency root cause | The superseded implementation performed two five-second renders, one extraction LLM, and a second comparator LLM per validator. The candidate uses no fixed listing wait, a one-second USDA wait, one extraction LLM, and deterministic comparison. The frontend exposes the persisted hash immediately and allows later reconciliation. Actual improvement remains a required live measurement. |
