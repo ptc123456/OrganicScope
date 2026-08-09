@@ -3,7 +3,7 @@
 ## POST_DEPLOY_TEST candidate
 
 - Deployable source commit: `3388e0d2b712111ab6104c5cf29e18e224ee79c7`
-- Reviewed code commit: `11c93e37ebd8942a72547160e6c0fb4df1ead82b`
+- Reviewed code commit: `63a037dc0a473c0d20cccd474efa3acf17bfee36`
 - Hash input: UTF-8 bytes emitted by `git show 3388e0d2b712111ab6104c5cf29e18e224ee79c7:contracts/organic_scope.py`
 - Contract SHA-256: `2d8edfaf0a3b6aa9954e4d215af215b1c7df5817aad01341a9bcca8403156c91`
 - Private candidate specification: `SPECIFICATION.md`
@@ -19,8 +19,9 @@ Anonymous PRE_DEPLOY approval was issued for review commit `f971ae93a43820ca9304
 - The first POST_DEPLOY_TEST review of `ba2e6d5096da5e7e35de43a706aa9238383183ac` found that `genlayer-js` `1.1.8` exposes live consensus as `result_name` and leader execution through `consensus_data.leader_receipt`, while the frontend checked unavailable aliases.
 - Code commit `11c93e37ebd8942a72547160e6c0fb4df1ead82b` normalizes both supported consensus-name aliases and requires the successful leader `return` envelope before authoritative readback.
 - Conflicting or unknown receipt aliases resolve to an unknown state and retain the transaction journal. A proven finalized consensus or execution failure still clears it.
+- Follow-up code commit `63a037dc0a473c0d20cccd474efa3acf17bfee36` validates every non-null consensus alias before agreement is accepted. Recognized-plus-unknown, recognized-plus-non-string, equal recognized, and conflicting recognized alias regressions now prove the fail-closed boundary; `null` remains an absent SDK alias so the real live shape is accepted.
 - A sanitized fixture reproduces the real registration receipt shape, including a post-quorum idle validator. The read-only live probe passes the actual finalized registration receipt through the production normalizer and verifies agreement, successful leader return, and listing ID `1` without submitting another write.
-- Live probe command: `$env:VITE_LIVE_RECEIPT_PROBE='1'; npm test -- --run src/organicScopeClient.test.ts` — `1` file and `30` tests passed.
+- Live probe command: `$env:VITE_LIVE_RECEIPT_PROBE='1'; npm test -- --run src/organicScopeClient.test.ts` — `1` file and `36` tests passed.
 - Contract source, specification, deployed address, deployment transaction, registration transaction, reassessment transaction, and authoritative state are unchanged. No redeployment or duplicate write was performed.
 
 ## Live Studionet deployment
@@ -56,7 +57,7 @@ Anonymous PRE_DEPLOY approval was issued for review commit `f971ae93a43820ca9304
 
 - WSL Direct Mode: `94 passed`
 - GenVM lint/validation: passed; `8` methods, `6` view methods, `2` write methods, zero constructor arguments; informational newer-runner notice only
-- Frontend tests: `4` files, `56` tests passed and `1` opt-in live probe skipped during the offline suite
+- Frontend tests: `4` files, `62` tests passed and `1` opt-in live probe skipped during the offline suite
 - TypeScript/Vite production build: passed; documented non-blocking SDK chunk-size warning only
 - Dependency and diff integrity: WSL `pip check`, `npm ls`, and `git diff --check` passed
 
