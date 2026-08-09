@@ -33,6 +33,23 @@ def _fingerprint(fields: dict[str, str]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _canonical_date(value) -> str:
+    text = _clean(value, 80)
+    for token in text.replace(",", " ").split():
+        candidate = token.strip(".()[]")
+        if len(candidate) != 10:
+            continue
+        if candidate[4] == "-" and candidate[7] == "-":
+            year, month, day = candidate.split("-")
+        elif candidate[2] == "/" and candidate[5] == "/":
+            month, day, year = candidate.split("/")
+        else:
+            continue
+        if year.isdigit() and month.isdigit() and day.isdigit():
+            return f"{year}-{month}-{day}"
+    return ""
+
+
 def _is_decimal(value: str) -> bool:
     return bool(value) and all("0" <= char <= "9" for char in value)
 
@@ -105,17 +122,17 @@ def _normalize_assessment(raw: object, listing_url: str, nop_id: str) -> dict:
         "product_basis": _clean(raw.get("product_basis"), 1200),
         "operation_name": _clean(raw.get("operation_name"), 240),
         "operation_status": operation_status,
-        "operation_status_effective_date": _clean(
-            raw.get("operation_status_effective_date"), 40
+        "operation_status_effective_date": _canonical_date(
+            raw.get("operation_status_effective_date")
         ),
-        "scope_name": _clean(raw.get("scope_name"), 120),
+        "scope_name": _clean(raw.get("scope_name"), 120).upper(),
         "scope_status": scope_status,
-        "scope_effective_date": _clean(raw.get("scope_effective_date"), 40),
+        "scope_effective_date": _canonical_date(raw.get("scope_effective_date")),
         "certified_product_summary": _clean(
             raw.get("certified_product_summary"), 1600
         ),
         "certifier": _clean(raw.get("certifier"), 240),
-        "official_revision": _clean(raw.get("official_revision"), 80),
+        "official_revision": _canonical_date(raw.get("official_revision")),
         "identity_match": identity_match,
         "product_mapping": product_mapping,
         "mapping_basis": _clean(raw.get("mapping_basis"), 1200),
@@ -183,6 +200,27 @@ def _normalize_assessment(raw: object, listing_url: str, nop_id: str) -> dict:
     }
     assessment["listing_fingerprint"] = _fingerprint(listing_facts)
     assessment["usda_evidence_fingerprint"] = _fingerprint(usda_facts)
+    assessment["consensus_fingerprint"] = _fingerprint(
+        {
+            "listing_url": listing_url,
+            "nop_id": nop_id,
+            "listing_title": assessment["listing_title"],
+            "listing_brand": assessment["listing_brand"],
+            "organic_claim": assessment["organic_claim"],
+            "operation_name": assessment["operation_name"],
+            "operation_status": assessment["operation_status"],
+            "operation_status_effective_date": assessment[
+                "operation_status_effective_date"
+            ],
+            "scope_name": assessment["scope_name"],
+            "scope_status": assessment["scope_status"],
+            "scope_effective_date": assessment["scope_effective_date"],
+            "official_revision": assessment["official_revision"],
+            "identity_match": assessment["identity_match"],
+            "product_mapping": assessment["product_mapping"],
+            "evidence_complete": str(assessment["evidence_complete"]),
+        }
+    )
     return assessment
 
 
@@ -217,6 +255,12 @@ stale-looking, inaccessible, or materially truncated. Use the operation's curren
 public status and the relevant certified Handling scope. Do not decide the final
 outcome; deterministic contract logic does that.
 
+The decision is only about whether the public listing claim is supported by the
+public operation record. Do not require a lot number, batch record, physical-item
+provenance, or supply-chain proof, and do not set evidence_complete to false merely
+because those out-of-scope facts are absent. Return every date as YYYY-MM-DD.
+official_revision must be only the latest official profile update date.
+
 <listing_source>
 {listing_text[:30000]}
 </listing_source>
@@ -229,22 +273,11 @@ outcome; deterministic contract logic does that.
     return _normalize_assessment(raw, listing_url, nop_id)
 
 
-def _decisive_fields(assessment: dict) -> tuple:
+def _consensus_fields(assessment: dict) -> tuple:
     return (
         assessment.get("outcome"),
         assessment.get("nop_id"),
-        assessment.get("operation_name"),
-        assessment.get("operation_status"),
-        assessment.get("operation_status_effective_date"),
-        assessment.get("scope_name"),
-        assessment.get("scope_status"),
-        assessment.get("scope_effective_date"),
-        assessment.get("official_revision"),
-        assessment.get("identity_match"),
-        assessment.get("product_mapping"),
-        assessment.get("evidence_complete"),
-        assessment.get("listing_fingerprint"),
-        assessment.get("usda_evidence_fingerprint"),
+        assessment.get("consensus_fingerprint"),
     )
 
 
@@ -279,7 +312,7 @@ class OrganicScope(gl.Contract):
                 return False
             try:
                 validator_assessment = leader_fn()
-                return _decisive_fields(leaders_res.calldata) == _decisive_fields(
+                return _consensus_fields(leaders_res.calldata) == _consensus_fields(
                     validator_assessment
                 )
             except Exception:

@@ -41,6 +41,7 @@ export interface Assessment {
   evidence_complete: boolean;
   listing_fingerprint: string;
   usda_evidence_fingerprint: string;
+  consensus_fingerprint: string;
 }
 
 export interface ListingBundle {

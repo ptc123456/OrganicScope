@@ -149,6 +149,27 @@ def test_validator_disagrees_on_decisive_result(direct_vm, direct_deploy):
     assert direct_vm.run_validator() is False
 
 
+def test_validator_accepts_nonconsequential_evidence_wording(direct_vm, direct_deploy):
+    contract = deploy(direct_vm, direct_deploy)
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+    direct_vm.clear_mocks()
+    register_mocks(
+        direct_vm,
+        extracted(
+            product_basis="Butter Alternative",
+            certified_product_summary="Processed Items: Butter Alternative",
+            certifier="[WFCFO] Where Food Comes From Organic",
+            operation_status_effective_date="02/14/2022",
+            scope_effective_date="07/15/2022",
+            official_revision="Operation Profile updated 06/09/2026",
+            mapping_basis="The named product appears in the Handling scope.",
+            explanation="Same supported outcome with different evidence wording.",
+        ),
+    )
+
+    assert direct_vm.run_validator() is True
+
+
 def test_unavailable_source_does_not_write(direct_vm, direct_deploy):
     direct_vm.strict_mocks = True
     contract = direct_deploy("contracts/organic_scope.py")

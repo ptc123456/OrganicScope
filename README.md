@@ -6,7 +6,7 @@ It is an evidence relationship assessment, not an organic certificate. It does n
 
 ## Current release state
 
-The source, contract, frontend, tests, and Studionet integration surface are implemented locally. A real Studionet contract address is intentionally not included until deployment identity and wallet confirmation are completed. Until `VITE_CONTRACT_ADDRESS` is set to that real address, the frontend stays in an honest pre-deployment state and disables reads and writes.
+The source, contract, frontend, tests, and Studionet integration surface are implemented locally. An earlier diagnostic deployment reached finality, but its first assessment ended `MAJORITY_DISAGREE` and wrote no listing; it is not the current release contract. A replacement address is intentionally not configured until the corrected revision passes review and deployment. Until `VITE_CONTRACT_ADDRESS` is set to that real replacement address, the frontend stays in an honest pre-deployment state and disables reads and writes.
 
 The required network is GenLayer Studionet:
 
@@ -27,7 +27,7 @@ The required network is GenLayer Studionet:
 - `get_current_assessment(listing_id)`
 - `get_marketplace_eligibility(listing_id)`
 
-The contract derives the official USDA profile URL from the NOP ID. It renders both the listing and USDA profile inside nondeterministic execution, extracts bounded structured facts, hashes canonical decisive fields, and validates validator agreement on outcome, identity, status, scope, revision, completeness, and both evidence hashes. Storage writes happen only after consensus. Assessments are append-only and an unchanged evidence package is rejected.
+The contract derives the official USDA profile URL from the NOP ID. It renders both the listing and USDA profile inside nondeterministic execution, extracts bounded structured facts, and stores full listing and USDA evidence hashes. Validators must agree on the outcome and an exact fingerprint of normalized stable claim, identity, status, date, scope, revision, mapping, and completeness fields; semantically equivalent free-form summaries are not compared byte-for-byte. Storage writes happen only after consensus. Assessments are append-only and an unchanged evidence package is rejected.
 
 Outcomes are `SUPPORTED_BY_RECORD`, `OPERATION_IDENTITY_MISMATCH`, `STATUS_INVALID`, `SCOPE_OR_PRODUCT_MISMATCH`, `PRODUCT_MAPPING_AMBIGUOUS`, and `UNRESOLVED`. Marketplace eligibility is true only for the current `SUPPORTED_BY_RECORD` assessment.
 
