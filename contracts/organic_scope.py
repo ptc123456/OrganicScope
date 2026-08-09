@@ -80,6 +80,10 @@ def _is_decimal(value: str) -> bool:
     return bool(value) and all("0" <= char <= "9" for char in value)
 
 
+def _valid_port(value: str) -> bool:
+    return _is_decimal(value) and 1 <= int(value) <= 65535
+
+
 def _public_listing_host(authority: str) -> bool:
     if "@" in authority:
         return False
@@ -89,7 +93,7 @@ def _public_listing_host(authority: str) -> bool:
             return False
         host = authority[1:closing]
         suffix = authority[closing + 1 :]
-        if suffix and (not suffix.startswith(":") or not _is_decimal(suffix[1:])):
+        if suffix and (not suffix.startswith(":") or not _valid_port(suffix[1:])):
             return False
         try:
             return ipaddress.ip_address(host).is_global
@@ -98,7 +102,7 @@ def _public_listing_host(authority: str) -> bool:
     host = authority
     if ":" in host:
         host, port = host.rsplit(":", 1)
-        if not _is_decimal(port) or int(port) > 65535:
+        if not _valid_port(port):
             return False
     if not host or host.endswith(".") or "." not in host:
         return False
@@ -108,7 +112,16 @@ def _public_listing_host(authority: str) -> bool:
     if lowered.endswith((".localhost", ".local", ".internal", ".home.arpa")):
         return False
     labels = host.split(".")
-    if all(char in "0123456789." for char in host):
+    numeric_labels = all(
+        _is_decimal(label)
+        or (
+            label.lower().startswith("0x")
+            and len(label) > 2
+            and all(char in "0123456789abcdef" for char in label[2:].lower())
+        )
+        for label in labels
+    )
+    if numeric_labels:
         try:
             return ipaddress.ip_address(host).is_global
         except ValueError:
