@@ -1,3 +1,4 @@
+import ast
 import json
 
 import pytest
@@ -5,6 +6,28 @@ import pytest
 
 LISTING_URL = "https://wildlyorganic.com/products/popcorn-oil-butter-alternative"
 NOP_ID = "9092131601"
+EXPECTED_EQUIVALENCE_PRINCIPLE = """
+OrganicScope equivalence rules:
+- outcome, nop_id, operation_status, operation_status_effective_date,
+  scope_status, scope_effective_date, official_revision, identity_match,
+  product_mapping, history_relation, evidence_complete, decision_fingerprint,
+  and consensus_fingerprint must match exactly after normalization. listing_url
+  must also be identical.
+- Listing title, brand, SKU/variant, organic claim, operation name, scope name,
+  and certifier must describe the same identities and must not contradict.
+  Differences in case, punctuation, harmless abbreviation, or organization display
+  style are acceptable only when they clearly identify the same entity or variant.
+- product_basis, certified_product_summary, mapping_basis, and explanation may
+  differ in wording or breadth only when they support the same exact decision and
+  contain no material factual contradiction.
+- listing_fingerprint and usda_evidence_fingerprint are audit digests of each
+  extraction. Their mismatch alone is acceptable when it results only from the
+  permitted wording, breadth, case, punctuation, abbreviation, or display-style
+  differences above; never use a digest mismatch to ignore a material conflict.
+Return false for a different operation, certifier, SKU/variant, status, date,
+scope, product relationship, historical-change classification, completeness
+judgment, or outcome.
+"""
 
 
 def extracted(**overrides):
@@ -28,6 +51,7 @@ def extracted(**overrides):
         "official_revision": "2026-06-09",
         "identity_match": "MATCH",
         "product_mapping": "MATCH",
+        "history_relation": "INITIAL",
         "mapping_basis": "Butter Alternative and both named oils appear in scope.",
         "explanation": "The frozen listing claim is supported by this record.",
         "evidence_complete": True,
@@ -48,17 +72,71 @@ def register_mocks(vm, payload):
     vm.mock_llm(r"Assess only whether the exact listing claim", json.dumps(payload))
 
 
-def mock_comparative(vm, verdict):
+def mock_comparative(vm, verdict, expected_changes):
     def hook(_vm, request):
         template = request.get("ExecPromptTemplate")
         if template is None:
             return None
         assert template["template"] == "EqComparative"
-        assert "OrganicScope equivalence rules" in template["principle"]
-        assert "Their mismatch alone is acceptable" in template["principle"]
+        assert template["principle"] == EXPECTED_EQUIVALENCE_PRINCIPLE
+        leader = ast.literal_eval(template["leader_answer"])
+        validator = ast.literal_eval(template["validator_answer"])
+        assert leader != validator
+        for field, values in expected_changes.items():
+            assert leader[field] == values[0]
+            assert validator[field] == values[1]
         return {"ok": verdict}
 
     vm._gl_call_hook = hook
+
+
+def comparative_request(principle, leader, validator):
+    return {
+        "ExecPromptTemplate": {
+            "template": "EqComparative",
+            "principle": principle,
+            "leader_answer": repr(leader),
+            "validator_answer": repr(validator),
+        }
+    }
+
+
+def test_comparative_hook_rejects_weakened_principle(direct_vm):
+    leader = {"product_mapping": "MATCH"}
+    validator = {"product_mapping": "MISMATCH"}
+    mock_comparative(
+        direct_vm,
+        False,
+        {"product_mapping": ("MATCH", "MISMATCH")},
+    )
+
+    weakened = EXPECTED_EQUIVALENCE_PRINCIPLE.replace(
+        "SKU/variant, status", "status"
+    )
+    with pytest.raises(AssertionError):
+        direct_vm._gl_call_hook(
+            direct_vm,
+            comparative_request(weakened, leader, validator),
+        )
+
+
+def test_comparative_hook_rejects_missing_payload_difference(direct_vm):
+    payload = {"product_mapping": "MATCH"}
+    mock_comparative(
+        direct_vm,
+        False,
+        {"product_mapping": ("MATCH", "MISMATCH")},
+    )
+
+    with pytest.raises(AssertionError):
+        direct_vm._gl_call_hook(
+            direct_vm,
+            comparative_request(
+                EXPECTED_EQUIVALENCE_PRINCIPLE,
+                payload,
+                payload,
+            ),
+        )
 
 
 def deploy(direct_vm, direct_deploy, payload=None):
@@ -78,6 +156,8 @@ def test_supported_registration_and_reads(direct_vm, direct_deploy):
     assert contract.get_assessment_count(1) == 1
     assessment = json.loads(contract.get_current_assessment(1))
     assert assessment["outcome"] == "SUPPORTED_BY_RECORD"
+    assert assessment["history_relation"] == "INITIAL"
+    assert assessment["decision_fingerprint"]
     assert assessment["listing_fingerprint"]
     assert assessment["usda_evidence_fingerprint"]
     assert contract.get_marketplace_eligibility(1) is True
@@ -133,6 +213,8 @@ def test_rejects_invalid_inputs(direct_vm, direct_deploy, url, nop_id):
 def test_unchanged_reassessment_is_rejected(direct_vm, direct_deploy):
     contract = deploy(direct_vm, direct_deploy)
     contract.register_and_assess(LISTING_URL, NOP_ID)
+    direct_vm.clear_mocks()
+    register_mocks(direct_vm, extracted(history_relation="UNCHANGED"))
 
     with direct_vm.expect_revert("Evidence package is unchanged"):
         contract.reassess(1)
@@ -147,6 +229,7 @@ def test_prose_only_reassessment_is_rejected(direct_vm, direct_deploy):
     register_mocks(
         direct_vm,
         extracted(
+            history_relation="UNCHANGED",
             product_basis="Butter Alternative",
             certified_product_summary="Processed Items: Butter Alternative",
             mapping_basis="The named product appears in the Handling scope.",
@@ -164,7 +247,13 @@ def test_changed_official_revision_appends(direct_vm, direct_deploy):
     contract = deploy(direct_vm, direct_deploy)
     contract.register_and_assess(LISTING_URL, NOP_ID)
     direct_vm.clear_mocks()
-    register_mocks(direct_vm, extracted(official_revision="2026-08-09"))
+    register_mocks(
+        direct_vm,
+        extracted(
+            official_revision="2026-08-09",
+            history_relation="MATERIAL_CHANGE",
+        ),
+    )
 
     revision = contract.reassess(1)
 
@@ -173,12 +262,66 @@ def test_changed_official_revision_appends(direct_vm, direct_deploy):
     assert json.loads(contract.get_assessment(1, 1))["official_revision"] == "2026-08-09"
 
 
+@pytest.mark.parametrize(
+    ("field", "changed_value"),
+    [
+        ("listing_sku", "BALT28"),
+        ("certifier", "Different Certifier LLC"),
+        ("operation_name", "Different Operation LLC"),
+        ("scope_name", "Crops"),
+    ],
+)
+def test_material_identity_change_appends(
+    direct_vm, direct_deploy, field, changed_value
+):
+    contract = deploy(direct_vm, direct_deploy)
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+    direct_vm.clear_mocks()
+    register_mocks(
+        direct_vm,
+        extracted(
+            **{field: changed_value},
+            history_relation="MATERIAL_CHANGE",
+        ),
+    )
+
+    revision = contract.reassess(1)
+
+    assessment = json.loads(contract.get_assessment(1, revision))
+    expected_value = changed_value.upper() if field == "scope_name" else changed_value
+    assert revision == 1
+    assert assessment[field] == expected_value
+    assert assessment["history_relation"] == "MATERIAL_CHANGE"
+    assert contract.get_assessment_count(1) == 2
+
+
+def test_invalid_history_relation_appends_unresolved(direct_vm, direct_deploy):
+    contract = deploy(direct_vm, direct_deploy)
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+    direct_vm.clear_mocks()
+    register_mocks(direct_vm, extracted(history_relation="INITIAL"))
+
+    revision = contract.reassess(1)
+
+    assessment = json.loads(contract.get_assessment(1, revision))
+    assert assessment["history_relation"] == "AMBIGUOUS"
+    assert assessment["outcome"] == "UNRESOLVED"
+    assert contract.get_marketplace_eligibility(1) is False
+
+
 def test_validator_disagrees_on_decisive_result(direct_vm, direct_deploy):
     contract = deploy(direct_vm, direct_deploy)
     contract.register_and_assess(LISTING_URL, NOP_ID)
     direct_vm.clear_mocks()
     register_mocks(direct_vm, extracted(product_mapping="MISMATCH"))
-    mock_comparative(direct_vm, False)
+    mock_comparative(
+        direct_vm,
+        False,
+        {
+            "product_mapping": ("MATCH", "MISMATCH"),
+            "outcome": ("SUPPORTED_BY_RECORD", "SCOPE_OR_PRODUCT_MISMATCH"),
+        },
+    )
 
     assert direct_vm.run_validator() is False
 
@@ -201,7 +344,21 @@ def test_validator_accepts_nonconsequential_evidence_wording(direct_vm, direct_d
             explanation="Same supported outcome with different evidence wording.",
         ),
     )
-    mock_comparative(direct_vm, True)
+    mock_comparative(
+        direct_vm,
+        True,
+        {
+            "listing_sku": ("BALT14", "balt14"),
+            "product_basis": (
+                "Organic coconut oil and organic red palm oil",
+                "Butter Alternative",
+            ),
+            "certifier": (
+                "Organic Certifiers, Inc.",
+                "organic certifiers, inc.",
+            ),
+        },
+    )
 
     assert direct_vm.run_validator() is True
 
@@ -220,7 +377,11 @@ def test_validator_rejects_conflicting_evidence_identity(
     contract.register_and_assess(LISTING_URL, NOP_ID)
     direct_vm.clear_mocks()
     register_mocks(direct_vm, extracted(**{field: conflicting_value}))
-    mock_comparative(direct_vm, False)
+    mock_comparative(
+        direct_vm,
+        False,
+        {field: (extracted()[field], conflicting_value)},
+    )
 
     assert direct_vm.run_validator() is False
 

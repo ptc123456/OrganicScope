@@ -289,7 +289,7 @@ export default function App() {
 
             <section className="reasoning-panel panel">
               <div><p className="eyebrow">Consensus rationale</p><h2>Why this signal was written</h2></div>
-              <div className="reasoning-copy"><p>{bundle.current.explanation || "No explanation was available."}</p><dl><div><dt>Identity relation</dt><dd>{bundle.current.identity_match || "UNRESOLVED"}</dd></div><div><dt>Product mapping</dt><dd>{bundle.current.product_mapping || "UNRESOLVED"}</dd></div><div><dt>Evidence complete</dt><dd>{bundle.current.evidence_complete ? "YES" : "NO"}</dd></div></dl></div>
+              <div className="reasoning-copy"><p>{bundle.current.explanation || "No explanation was available."}</p><dl><div><dt>Identity relation</dt><dd>{bundle.current.identity_match || "UNRESOLVED"}</dd></div><div><dt>Product mapping</dt><dd>{bundle.current.product_mapping || "UNRESOLVED"}</dd></div><div><dt>History relation</dt><dd>{bundle.current.history_relation}</dd></div><div><dt>Evidence complete</dt><dd>{bundle.current.evidence_complete ? "YES" : "NO"}</dd></div></dl></div>
             </section>
 
             <section className="history-section" id="history">

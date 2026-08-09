@@ -36,11 +36,13 @@ export interface Assessment {
   official_revision: string;
   identity_match: "MATCH" | "MISMATCH" | "AMBIGUOUS" | "";
   product_mapping: "MATCH" | "MISMATCH" | "AMBIGUOUS" | "";
+  history_relation: "INITIAL" | "UNCHANGED" | "MATERIAL_CHANGE" | "AMBIGUOUS";
   mapping_basis: string;
   explanation: string;
   evidence_complete: boolean;
   listing_fingerprint: string;
   usda_evidence_fingerprint: string;
+  decision_fingerprint: string;
   consensus_fingerprint: string;
 }
 
