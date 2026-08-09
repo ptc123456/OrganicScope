@@ -2,12 +2,12 @@
 
 ## PRE_DEPLOY remediation candidate
 
-- Deployable source commit: `PENDING_SOURCE_COMMIT`
-- Reviewed code commit: `PENDING_SOURCE_COMMIT`
-- Hash input: UTF-8 bytes emitted by `git show PENDING_SOURCE_COMMIT:contracts/organic_scope.py`
-- Contract SHA-256: `PENDING_SOURCE_HASH`
+- Deployable source commit: `406ef30d13d2620aa7caf0cabdc87d06925e65ce`
+- Reviewed code commit: `406ef30d13d2620aa7caf0cabdc87d06925e65ce`
+- Hash input: UTF-8 bytes emitted by `git show 406ef30d13d2620aa7caf0cabdc87d06925e65ce:contracts/organic_scope.py`
+- Contract SHA-256: `6e8e0e9a8638c97a2e4c22d9c19813f4b1c4138803efe6a6b30154f877512678`
 - Private candidate specification: `SPECIFICATION.md`
-- Specification SHA-256: `PENDING_SPECIFICATION_HASH`
+- Specification SHA-256: `9f9f03f4dc9ee9fb8211fbfcc8d1b54a6d0fee67d22cd38de48c8e8fada0af25`
 - Network: Studionet, chain ID `61999`
 - Deployment classification: `INTENTIONALLY_FROZEN`; upgrader: none
 - Selected self-deployment wallet: `0x277bf20771129ae224042d23b0311c1ac5a9ac1b`
@@ -16,11 +16,11 @@ This package requires fresh exact-revision PRE_DEPLOY approval and a fresh user 
 
 ## Reproducible checks
 
-- WSL Direct Mode: `PENDING_FINAL_RESULT`
-- GenVM lint/validation: `PENDING_FINAL_RESULT`
-- Frontend tests: `PENDING_FINAL_RESULT`
-- TypeScript/Vite production build: `PENDING_FINAL_RESULT`
-- Dependency and diff integrity: `PENDING_FINAL_RESULT`
+- WSL Direct Mode: `70 passed`
+- GenVM lint/validation: passed; `8` methods, `6` view methods, `2` write methods, zero constructor arguments; informational newer-runner notice only
+- Frontend tests: `4` files, `29` tests passed
+- TypeScript/Vite production build: passed; documented non-blocking SDK chunk-size warning only
+- Dependency and diff integrity: WSL `pip check`, `npm ls`, and `git diff --check` passed
 
 ## Remediation controls
 
@@ -36,6 +36,7 @@ This package requires fresh exact-revision PRE_DEPLOY approval and a fresh user 
 | NOP/date boundary | NOP ID accepts exactly ten ASCII digits. Calendar normalization rejects invalid months, days, month lengths, and non-leap-year February 29; missing canonical dates make evidence incomplete. |
 | Independent judgment | Validators refetch both sources and independently derive all state-changing fields. This is official partial-field matching, not schema-only acceptance of the leader. A well-formed leader answer with a conflicting status, date, scope, revision, identity relation, mapping, or completeness flag is rejected. |
 | Transaction intent | The browser journal binds hash, Studionet chain ID, exact contract, wallet, method, and the full frozen-claim/reassessment intent. It is written before polling and exposed immediately through the canonical Explorer transaction route. |
+| Registration return binding | Successful registration decodes the new listing ID only from the successful leader receipt, rejects validator/failure/rollback/malformed results, and verifies that exact record plus every frozen-claim field before reporting success. It never infers the caller's record from the aggregate counter. |
 | Finality and recovery | Manual bounded polling treats terminal cancellation/timeouts as failure, retains unresolved RPC/finality journals, and requires `FINALIZED`, validator agreement, successful execution, and authoritative readback before clearing successful state. Registration readback matches every frozen-claim field; reassessment accepts only an exact no-op or one append. |
 | Wallet lifecycle | Wallet connection opens an explicit provider selector. Account, chain, and disconnect events are handled; the first injected provider is never selected automatically. |
 
