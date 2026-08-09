@@ -8,7 +8,7 @@
   "contract_address": "0x7F6cfDA234C50a96825b80ac886623124C309189",
   "deployment_transaction": "0x41b1e7128586c9234c49e681a632bfd28831d801d1567c34a6c56e1613df424f",
   "source_commit": "3388e0d2b712111ab6104c5cf29e18e224ee79c7",
-  "reviewed_code_commit": "3388e0d2b712111ab6104c5cf29e18e224ee79c7",
+  "reviewed_code_commit": "11c93e37ebd8942a72547160e6c0fb4df1ead82b",
   "source_hash_algorithm": "SHA-256",
   "source_hash_input": "UTF-8 bytes of contracts/organic_scope.py only",
   "source_hash": "2d8edfaf0a3b6aa9954e4d215af215b1c7df5817aad01341a9bcca8403156c91",
