@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { dedupeProviders, requestWalletAccount, type Eip1193Provider } from "./walletProviders";
+import { dedupeProviders, requestWalletAccount, subscribeWalletLifecycle, type Eip1193Provider } from "./walletProviders";
 
 describe("wallet provider selection", () => {
   it("deduplicates the same provider object", () => {
@@ -17,5 +17,30 @@ describe("wallet provider selection", () => {
     expect(request).not.toHaveBeenCalled();
     await expect(requestWalletAccount(choice)).resolves.toBe("0x1234567890123456789012345678901234567890");
     expect(request).toHaveBeenCalledWith({ method: "eth_requestAccounts" });
+  });
+
+  it("subscribes and cleans up account, chain, and disconnect lifecycle events", () => {
+    const listeners = new Map<string, (...args: unknown[]) => void>();
+    const provider: Eip1193Provider = {
+      request: vi.fn(),
+      on: vi.fn((event, listener) => { listeners.set(event, listener); }),
+      removeListener: vi.fn((event) => { listeners.delete(event); }),
+    };
+    const handlers = {
+      onAccountsChanged: vi.fn(),
+      onChainChanged: vi.fn(),
+      onDisconnect: vi.fn(),
+    };
+    const cleanup = subscribeWalletLifecycle(provider, handlers);
+
+    listeners.get("accountsChanged")?.(["0xabc"]);
+    listeners.get("chainChanged")?.("0xf22f");
+    listeners.get("disconnect")?.({ code: 4900 });
+    expect(handlers.onAccountsChanged).toHaveBeenCalledWith(["0xabc"]);
+    expect(handlers.onChainChanged).toHaveBeenCalledWith("0xf22f");
+    expect(handlers.onDisconnect).toHaveBeenCalledWith({ code: 4900 });
+
+    cleanup();
+    expect(provider.removeListener).toHaveBeenCalledTimes(3);
   });
 });

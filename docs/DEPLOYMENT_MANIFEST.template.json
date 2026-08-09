@@ -1,0 +1,20 @@
+{
+  "project": "OrganicScope",
+  "network": "Studionet",
+  "chain_id": 61999,
+  "rpc": "https://studio.genlayer.com/api",
+  "explorer": "https://explorer-studio.genlayer.com",
+  "contract": "OrganicScope",
+  "contract_address": null,
+  "deployment_transaction": null,
+  "source_commit": null,
+  "source_hash_algorithm": "SHA-256",
+  "source_hash_input": "UTF-8 bytes of contracts/organic_scope.py only",
+  "source_hash": null,
+  "constructor_arguments": [],
+  "deployment_wallet": "0x277bf20771129ae224042d23b0311c1ac5a9ac1b",
+  "upgrader": null,
+  "deployment_classification": "INTENTIONALLY_FROZEN",
+  "linked_contracts": [],
+  "configuration_transactions": []
+}

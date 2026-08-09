@@ -32,6 +32,83 @@ def _fingerprint(fields: dict[str, str]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _is_decimal(value: str) -> bool:
+    return bool(value) and all("0" <= char <= "9" for char in value)
+
+
+def _is_private_ipv4(host: str) -> bool:
+    parts = host.split(".")
+    if len(parts) != 4 or not all(_is_decimal(part) for part in parts):
+        return False
+    octets = tuple(int(part) for part in parts)
+    if any(part > 255 for part in octets):
+        return True
+    first, second, third, fourth = octets
+    if first in (0, 10, 127, 224, 255):
+        return True
+    if first == 100 and 64 <= second <= 127:
+        return True
+    if first == 169 and second == 254:
+        return True
+    if first == 172 and 16 <= second <= 31:
+        return True
+    if first == 192 and (second == 168 or (second == 0 and third == 0) or (second == 0 and third == 2)):
+        return True
+    if first == 198 and second in (18, 19, 51):
+        return True
+    if first == 203 and second == 0 and third == 113:
+        return True
+    return first == 192 and second == 0 and third == 0 and fourth in (0, 1)
+
+
+def _is_private_ipv6(host: str) -> bool:
+    compact = host.lower()
+    if "." in compact or any(char not in "0123456789abcdef:" for char in compact):
+        return True
+    if compact in ("::", "::1") or compact.startswith(("fc", "fd", "fe8", "fe9", "fea", "feb", "ff")):
+        return True
+    return compact.startswith("2001:db8")
+
+
+def _public_listing_host(authority: str) -> bool:
+    if "@" in authority:
+        return False
+    if authority.startswith("["):
+        closing = authority.find("]")
+        if closing < 0:
+            return False
+        host = authority[1:closing]
+        suffix = authority[closing + 1 :]
+        if suffix and (not suffix.startswith(":") or not _is_decimal(suffix[1:])):
+            return False
+        return bool(host) and not _is_private_ipv6(host)
+    host = authority
+    if ":" in host:
+        host, port = host.rsplit(":", 1)
+        if not _is_decimal(port) or int(port) > 65535:
+            return False
+    if not host or host.endswith(".") or "." not in host:
+        return False
+    lowered = host.lower()
+    if lowered in ("localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback", "broadcasthost"):
+        return False
+    if lowered.endswith((".localhost", ".local", ".internal", ".home.arpa")):
+        return False
+    labels = host.split(".")
+    if all(_is_decimal(label) for label in labels):
+        if len(labels) != 4 or any(int(label) > 255 for label in labels):
+            return False
+        return not _is_private_ipv4(host)
+    return all(
+        label
+        and len(label) <= 63
+        and not label.startswith("-")
+        and not label.endswith("-")
+        and all(char.isalnum() or char == "-" for char in label)
+        for label in labels
+    )
+
+
 def _normalize_assessment(raw: object, listing_url: str, nop_id: str) -> dict:
     if not isinstance(raw, dict):
         raw = {}
@@ -216,11 +293,9 @@ class OrganicScope(gl.Contract):
             raise gl.vm.UserError("Listing URL must use HTTPS")
         if "#" in listing_url or "@" in listing_url:
             raise gl.vm.UserError("Listing URL contains a forbidden component")
-        host = listing_url[8:].split("/", 1)[0].split("?", 1)[0].lower()
-        if not host or "." not in host or host == "localhost":
-            raise gl.vm.UserError("Listing hostname is invalid")
-        if host.startswith("127.") or host.startswith("10.") or host.startswith("192.168."):
-            raise gl.vm.UserError("Private listing hosts are not allowed")
+        authority = listing_url[8:].split("/", 1)[0].split("?", 1)[0]
+        if not _public_listing_host(authority):
+            raise gl.vm.UserError("Listing hostname must be a public host")
         if len(nop_id) != 10 or not nop_id.isdigit():
             raise gl.vm.UserError("NOP ID must contain exactly ten digits")
 

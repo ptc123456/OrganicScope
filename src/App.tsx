@@ -2,13 +2,15 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   CONTRACT_ADDRESS,
   STUDIONET,
+  ensureStudionet,
   getListingBundle,
   reassessListing,
   registerAndAssess,
+  type WritePhase,
 } from "./organicScopeClient";
 import type { ListingBundle, Outcome } from "./types";
 import { WalletDialog } from "./WalletDialog";
-import type { WalletProviderChoice } from "./walletProviders";
+import { subscribeWalletLifecycle, type WalletProviderChoice } from "./walletProviders";
 
 const DEMO_URL = "https://wildlyorganic.com/products/popcorn-oil-butter-alternative";
 const DEMO_NOP = "9092131601";
@@ -34,6 +36,7 @@ export default function App() {
   const [walletOpen, setWalletOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [wallet, setWallet] = useState<{ choice: WalletProviderChoice; account: `0x${string}` } | null>(null);
+  const [walletChain, setWalletChain] = useState<string | null>(null);
   const [listingUrl, setListingUrl] = useState(DEMO_URL);
   const [nopId, setNopId] = useState(DEMO_NOP);
   const [lookupId, setLookupId] = useState("");
@@ -44,6 +47,7 @@ export default function App() {
   const lookupRef = useRef<HTMLInputElement>(null);
 
   const deploymentReady = Boolean(CONTRACT_ADDRESS);
+  const walletReady = Boolean(wallet && walletChain === STUDIONET.hexId);
   const outcome = bundle ? OUTCOME_COPY[bundle.current.outcome] : null;
   const explorerContract = CONTRACT_ADDRESS
     ? `${STUDIONET.explorerUrl}/address/${CONTRACT_ADDRESS}`
@@ -61,6 +65,50 @@ export default function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  useEffect(() => {
+    const provider = wallet?.choice.provider;
+    if (!provider) {
+      setWalletChain(null);
+      return;
+    }
+    let active = true;
+    const refresh = async () => {
+      try {
+        const chain = await provider.request({ method: "eth_chainId" });
+        if (active) setWalletChain(typeof chain === "string" ? chain.toLowerCase() : null);
+      } catch {
+        if (active) setWalletChain(null);
+      }
+    };
+    const onAccountsChanged = (accounts: unknown) => {
+      const next = Array.isArray(accounts) && typeof accounts[0] === "string" ? accounts[0] as `0x${string}` : null;
+      setWallet((current) => next && current ? { ...current, account: next } : null);
+      void refresh();
+    };
+    const cleanup = subscribeWalletLifecycle(provider, {
+      onAccountsChanged,
+      onChainChanged: () => { void refresh(); },
+      onDisconnect: () => { setWallet(null); setWalletChain(null); },
+    });
+    void refresh();
+    return () => {
+      active = false;
+      cleanup();
+    };
+  }, [wallet]);
+
+  const phaseNotice = (phase: WritePhase) => {
+    const copy: Record<WritePhase, string> = {
+      reconciling: "Reconciling any previous transaction before retrying…",
+      signing: "Waiting for wallet signature…",
+      pending: "Transaction submitted; tracking its hash…",
+      consensus: "Waiting for validator consensus…",
+      finalized: "Transaction finalized; checking execution result…",
+      readback: "Reading the authoritative contract state back…",
+    };
+    setNotice(copy[phase]);
+  };
 
   const history = useMemo(() => bundle ? [...bundle.history].reverse() : [], [bundle]);
 
@@ -95,6 +143,10 @@ export default function App() {
       setWalletOpen(true);
       return null;
     }
+    if (!walletReady) {
+      setError(`Switch the selected wallet to Studionet (${STUDIONET.hexId}) before signing.`);
+      return null;
+    }
     return wallet;
   };
 
@@ -103,10 +155,10 @@ export default function App() {
     const selected = requireWallet();
     if (!selected) return;
     setError("");
-    setNotice("Waiting for wallet approval, validator consensus, finality, and readback.");
+    setNotice("Preparing transaction lifecycle…");
     setBusy("register");
     try {
-      const result = await registerAndAssess(selected.choice.provider, selected.account, listingUrl.trim(), nopId.trim());
+      const result = await registerAndAssess(selected.choice.provider, selected.account, listingUrl.trim(), nopId.trim(), phaseNotice);
       await load(result.listingId);
       setNotice(`Finalized and verified. Listing #${result.listingId} was read back from Studionet.`);
     } catch (reason) {
@@ -125,7 +177,7 @@ export default function App() {
     setNotice("Refetching both public sources through independent validators.");
     setBusy("reassess");
     try {
-      await reassessListing(selected.choice.provider, selected.account, bundle.id);
+      await reassessListing(selected.choice.provider, selected.account, bundle.id, phaseNotice);
       await load(bundle.id);
       setNotice(`Revision ${bundle.history.length} finalized and verified by readback.`);
     } catch (reason) {
@@ -141,6 +193,17 @@ export default function App() {
     window.setTimeout(() => lookupRef.current?.focus(), 0);
   };
 
+  const switchNetwork = async () => {
+    if (!wallet) return;
+    setError("");
+    try {
+      await ensureStudionet(wallet.choice.provider);
+      setWalletChain(STUDIONET.hexId);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not switch the selected wallet to Studionet.");
+    }
+  };
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -151,8 +214,10 @@ export default function App() {
         <div className="top-actions">
           <button className="command-button" type="button" onClick={() => setPaletteOpen(true)}><span>Find record</span><kbd>/</kbd></button>
           <button className="button button-quiet" type="button" onClick={() => setWalletOpen(true)}>
-            {wallet ? `${wallet.account.slice(0, 6)}…${wallet.account.slice(-4)}` : "Connect wallet"}
+            {wallet ? `Switch wallet · ${wallet.account.slice(0, 6)}…${wallet.account.slice(-4)}` : "Connect wallet"}
           </button>
+          {wallet && <button className="text-button" type="button" onClick={() => { setWallet(null); setWalletChain(null); }}>Disconnect</button>}
+          {wallet && !walletReady && <button className="text-button" type="button" onClick={switchNetwork}>Switch to Studionet</button>}
         </div>
       </header>
 
@@ -183,7 +248,7 @@ export default function App() {
             <label>Public product URL<input type="url" value={listingUrl} onChange={(event) => setListingUrl(event.target.value)} placeholder="https://seller.example/product" required /></label>
             <label>USDA NOP operation ID<input inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={nopId} onChange={(event) => setNopId(event.target.value.replace(/\D/g, ""))} placeholder="10 digits" required /></label>
             <p className="field-note">The official USDA profile URL is derived in the contract. Mirrors cannot be submitted as evidence.</p>
-            <button className="button button-primary" type="submit" disabled={busy !== "" || !deploymentReady}>{busy === "register" ? "Awaiting finality…" : "Register & assess"}</button>
+            <button className="button button-primary" type="submit" disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "register" ? "Tracking transaction…" : "Register & assess"}</button>
             <button className="text-button" type="button" onClick={() => { setListingUrl(DEMO_URL); setNopId(DEMO_NOP); }}>Restore verified demo inputs</button>
           </form>
 
@@ -228,7 +293,7 @@ export default function App() {
             </section>
 
             <section className="history-section" id="history">
-              <div className="section-heading"><div><p className="eyebrow">Append-only trail</p><h2>Assessment history</h2></div><button className="button button-dark" type="button" onClick={reassess} disabled={busy !== "" || !deploymentReady}>{busy === "reassess" ? "Awaiting finality…" : "Reassess official revision"}</button></div>
+              <div className="section-heading"><div><p className="eyebrow">Append-only trail</p><h2>Assessment history</h2></div><button className="button button-dark" type="button" onClick={reassess} disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "reassess" ? "Tracking transaction…" : "Reassess official revision"}</button></div>
               <ol className="history-list">{history.map((item) => <li key={item.revision_index}><span className={`history-status verdict-${OUTCOME_COPY[item.outcome].tone}`} /><div><strong>Revision {item.revision_index} · {OUTCOME_COPY[item.outcome].label}</strong><p>USDA revision {item.official_revision || "unavailable"} · {item.scope_name || "scope unresolved"}</p></div><code>{shortHash(item.usda_evidence_fingerprint)}</code></li>)}</ol>
             </section>
           </section>

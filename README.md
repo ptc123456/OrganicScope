@@ -58,7 +58,13 @@ On Windows, the current Direct Mode runner has a temporary-stdin cleanup defect;
 
 ## Frontend configuration after deployment
 
-After a real contract is deployed to Studionet and its address is read back from the finalized deployment receipt, set `VITE_CONTRACT_ADDRESS` in the deployment environment. Do not put a placeholder or caller-supplied address in production configuration. The dapp enumerates EIP-6963 and legacy providers, shows a provider selector, and requests accounts only after the user chooses one.
+After a real contract is deployed to Studionet and its address is read back from the finalized deployment receipt, set `VITE_CONTRACT_ADDRESS` in the deployment environment. Do not put a placeholder or caller-supplied address in production configuration. The dapp enumerates EIP-6963 and legacy providers, shows a provider selector, and requests accounts only after the user chooses one. It handles account, chain, and provider-disconnect events and exposes wallet switching, Studionet recovery, and disconnect controls.
+
+Each write records its transaction hash in browser storage before waiting. A later attempt reconciles that hash to a terminal result before permitting another write. The UI reports signing, submission, consensus, finalization, and authoritative readback as separate phases; it does not present a write as successful before readback.
+
+## Deployment and recovery
+
+OrganicScope is intentionally frozen. It has no upgrader, so a post-deployment defect requires a new contract address and a fresh review. The secret-free draft manifest is in `docs/DEPLOYMENT_MANIFEST.template.json`; the two reset procedures are in `docs/RECOVERY.md`.
 
 ## Evidence boundary
 

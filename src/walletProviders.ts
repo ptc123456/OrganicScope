@@ -15,6 +15,12 @@ export interface WalletProviderChoice {
   provider: Eip1193Provider;
 }
 
+export interface WalletLifecycleHandlers {
+  onAccountsChanged(accounts: unknown): void;
+  onChainChanged(chainId: unknown): void;
+  onDisconnect(error: unknown): void;
+}
+
 interface AnnounceProviderEvent extends Event {
   detail: {
     info: { uuid: string; name: string; icon?: string; rdns?: string };
@@ -90,4 +96,21 @@ export async function requestWalletAccount(
     throw new Error("The selected wallet returned no account.");
   }
   return accounts[0] as `0x${string}`;
+}
+
+export function subscribeWalletLifecycle(
+  provider: Eip1193Provider,
+  handlers: WalletLifecycleHandlers,
+): () => void {
+  const accountsChanged = (...args: unknown[]) => handlers.onAccountsChanged(args[0]);
+  const chainChanged = (...args: unknown[]) => handlers.onChainChanged(args[0]);
+  const disconnected = (...args: unknown[]) => handlers.onDisconnect(args[0]);
+  provider.on?.("accountsChanged", accountsChanged);
+  provider.on?.("chainChanged", chainChanged);
+  provider.on?.("disconnect", disconnected);
+  return () => {
+    provider.removeListener?.("accountsChanged", accountsChanged);
+    provider.removeListener?.("chainChanged", chainChanged);
+    provider.removeListener?.("disconnect", disconnected);
+  };
 }
