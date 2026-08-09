@@ -16,6 +16,26 @@ OUTCOMES = (
     "PRODUCT_MAPPING_AMBIGUOUS",
     "UNRESOLVED",
 )
+EQUIVALENCE_PRINCIPLE = """
+OrganicScope equivalence rules:
+- outcome, nop_id, operation_status, operation_status_effective_date,
+  scope_status, scope_effective_date, official_revision, identity_match,
+  product_mapping, evidence_complete, and consensus_fingerprint must match exactly
+  after normalization. listing_url must also be identical.
+- Listing title, brand, SKU/variant, organic claim, operation name, scope name,
+  and certifier must describe the same identities and must not contradict.
+  Differences in case, punctuation, harmless abbreviation, or organization display
+  style are acceptable only when they clearly identify the same entity or variant.
+- product_basis, certified_product_summary, mapping_basis, and explanation may
+  differ in wording or breadth only when they support the same exact decision and
+  contain no material factual contradiction.
+- listing_fingerprint and usda_evidence_fingerprint are audit digests of each
+  extraction. Their mismatch alone is acceptable when it results only from the
+  permitted wording, breadth, case, punctuation, abbreviation, or display-style
+  differences above; never use a digest mismatch to ignore a material conflict.
+Return false for a different operation, certifier, SKU/variant, status, date,
+scope, product relationship, completeness judgment, or outcome.
+"""
 
 
 def _clean(value, limit: int) -> str:
@@ -206,21 +226,13 @@ def _normalize_assessment(raw: object, listing_url: str, nop_id: str) -> dict:
     assessment["usda_evidence_fingerprint"] = _fingerprint(usda_facts)
     assessment["consensus_fingerprint"] = _fingerprint(
         {
-            "listing_url": listing_url,
             "nop_id": nop_id,
-            "listing_title": assessment["listing_title"],
-            "listing_brand": assessment["listing_brand"],
-            "listing_sku": assessment["listing_sku"].upper(),
-            "organic_claim": assessment["organic_claim"],
-            "operation_name": assessment["operation_name"],
             "operation_status": assessment["operation_status"],
             "operation_status_effective_date": assessment[
                 "operation_status_effective_date"
             ],
-            "scope_name": assessment["scope_name"],
             "scope_status": assessment["scope_status"],
             "scope_effective_date": assessment["scope_effective_date"],
-            "certifier": assessment["certifier"].upper(),
             "official_revision": assessment["official_revision"],
             "identity_match": assessment["identity_match"],
             "product_mapping": assessment["product_mapping"],
@@ -261,6 +273,11 @@ stale-looking, inaccessible, or materially truncated. Use the operation's curren
 public status and the relevant certified Handling scope. Do not decide the final
 outcome; deterministic contract logic does that.
 
+listing_sku must be only the listing's explicit SKU or variant code; return an
+empty string when the listing does not expose one. certifier must be only the value
+shown in the USDA record's labeled certifier/certifying-agent field; never use a
+site header, footer, platform operator, parent brand, or navigation label.
+
 The decision is only about whether the public listing claim is supported by the
 public operation record. Do not require a lot number, batch record, physical-item
 provenance, or supply-chain proof, and do not set evidence_complete to false merely
@@ -277,14 +294,6 @@ official_revision must be only the latest official profile update date.
 """
     raw = gl.nondet.exec_prompt(prompt, response_format="json")
     return _normalize_assessment(raw, listing_url, nop_id)
-
-
-def _consensus_fields(assessment: dict) -> tuple:
-    return (
-        assessment.get("outcome"),
-        assessment.get("nop_id"),
-        assessment.get("consensus_fingerprint"),
-    )
 
 
 class OrganicScope(gl.Contract):
@@ -313,18 +322,10 @@ class OrganicScope(gl.Contract):
         def leader_fn():
             return _perform_assessment(listing_url, nop_id)
 
-        def validator_fn(leaders_res) -> bool:
-            if not isinstance(leaders_res, gl.vm.Return):
-                return False
-            try:
-                validator_assessment = leader_fn()
-                return _consensus_fields(leaders_res.calldata) == _consensus_fields(
-                    validator_assessment
-                )
-            except Exception:
-                return False
-
-        return gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
+        return gl.eq_principle.prompt_comparative(
+            leader_fn,
+            principle=EQUIVALENCE_PRINCIPLE,
+        )
 
     def _append_assessment(self, listing_id: u256, assessment: dict) -> u256:
         revision_index = self.assessment_counts.get(listing_id, 0)
@@ -333,10 +334,8 @@ class OrganicScope(gl.Contract):
             previous = json.loads(self.assessments[previous_key])
             unchanged = (
                 previous.get("outcome") == assessment.get("outcome")
-                and previous.get("listing_fingerprint")
-                == assessment.get("listing_fingerprint")
-                and previous.get("usda_evidence_fingerprint")
-                == assessment.get("usda_evidence_fingerprint")
+                and previous.get("consensus_fingerprint")
+                == assessment.get("consensus_fingerprint")
             )
             if unchanged:
                 raise gl.vm.UserError("Evidence package is unchanged")

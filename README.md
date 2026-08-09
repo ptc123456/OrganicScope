@@ -27,7 +27,7 @@ The required network is GenLayer Studionet:
 - `get_current_assessment(listing_id)`
 - `get_marketplace_eligibility(listing_id)`
 
-The contract derives the official USDA profile URL from the NOP ID. It renders both the listing and USDA profile inside nondeterministic execution, extracts bounded structured facts, and stores full listing and USDA evidence hashes. Validators must agree on the outcome and an exact fingerprint of normalized stable claim, SKU/variant, operation and certifier identity, status, valid calendar dates, scope, revision, mapping, and completeness fields; semantically equivalent free-form summaries are not compared byte-for-byte. Storage writes happen only after consensus. Assessments are append-only and an unchanged evidence package is rejected.
+The contract derives the official USDA profile URL from the NOP ID. It renders both the listing and USDA profile inside nondeterministic execution, extracts bounded structured facts, and stores full listing and USDA evidence hashes. Validators independently perform the same assessment and use GenLayer's Comparative Equivalence Principle: decision fields and normalized dates must match exactly, identity evidence must not contradict, and equivalent free-form wording may differ. Storage writes happen only after consensus. Assessments are append-only, and decision-equivalent evidence is rejected as unchanged even when prose differs.
 
 Outcomes are `SUPPORTED_BY_RECORD`, `OPERATION_IDENTITY_MISMATCH`, `STATUS_INVALID`, `SCOPE_OR_PRODUCT_MISMATCH`, `PRODUCT_MAPPING_AMBIGUOUS`, and `UNRESOLVED`. Marketplace eligibility is true only for the current `SUPPORTED_BY_RECORD` assessment.
 

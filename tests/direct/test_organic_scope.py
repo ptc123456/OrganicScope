@@ -48,6 +48,19 @@ def register_mocks(vm, payload):
     vm.mock_llm(r"Assess only whether the exact listing claim", json.dumps(payload))
 
 
+def mock_comparative(vm, verdict):
+    def hook(_vm, request):
+        template = request.get("ExecPromptTemplate")
+        if template is None:
+            return None
+        assert template["template"] == "EqComparative"
+        assert "OrganicScope equivalence rules" in template["principle"]
+        assert "Their mismatch alone is acceptable" in template["principle"]
+        return {"ok": verdict}
+
+    vm._gl_call_hook = hook
+
+
 def deploy(direct_vm, direct_deploy, payload=None):
     direct_vm.strict_mocks = True
     direct_vm.check_pickling = True
@@ -127,6 +140,26 @@ def test_unchanged_reassessment_is_rejected(direct_vm, direct_deploy):
     assert contract.get_assessment_count(1) == 1
 
 
+def test_prose_only_reassessment_is_rejected(direct_vm, direct_deploy):
+    contract = deploy(direct_vm, direct_deploy)
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+    direct_vm.clear_mocks()
+    register_mocks(
+        direct_vm,
+        extracted(
+            product_basis="Butter Alternative",
+            certified_product_summary="Processed Items: Butter Alternative",
+            mapping_basis="The named product appears in the Handling scope.",
+            explanation="Same decision with different wording.",
+        ),
+    )
+
+    with direct_vm.expect_revert("Evidence package is unchanged"):
+        contract.reassess(1)
+
+    assert contract.get_assessment_count(1) == 1
+
+
 def test_changed_official_revision_appends(direct_vm, direct_deploy):
     contract = deploy(direct_vm, direct_deploy)
     contract.register_and_assess(LISTING_URL, NOP_ID)
@@ -145,6 +178,7 @@ def test_validator_disagrees_on_decisive_result(direct_vm, direct_deploy):
     contract.register_and_assess(LISTING_URL, NOP_ID)
     direct_vm.clear_mocks()
     register_mocks(direct_vm, extracted(product_mapping="MISMATCH"))
+    mock_comparative(direct_vm, False)
 
     assert direct_vm.run_validator() is False
 
@@ -167,6 +201,7 @@ def test_validator_accepts_nonconsequential_evidence_wording(direct_vm, direct_d
             explanation="Same supported outcome with different evidence wording.",
         ),
     )
+    mock_comparative(direct_vm, True)
 
     assert direct_vm.run_validator() is True
 
@@ -185,6 +220,7 @@ def test_validator_rejects_conflicting_evidence_identity(
     contract.register_and_assess(LISTING_URL, NOP_ID)
     direct_vm.clear_mocks()
     register_mocks(direct_vm, extracted(**{field: conflicting_value}))
+    mock_comparative(direct_vm, False)
 
     assert direct_vm.run_validator() is False
 
