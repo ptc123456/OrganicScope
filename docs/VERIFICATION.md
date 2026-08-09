@@ -2,22 +2,22 @@
 
 ## PRE_DEPLOY candidate revision
 
-- Deployable source commit: `f07e80abdfb206af3b582a67cd466a1467475084`
-- Reviewed code commit: `f07e80abdfb206af3b582a67cd466a1467475084`
-- Hash input: UTF-8 bytes emitted by `git show f07e80abdfb206af3b582a67cd466a1467475084:contracts/organic_scope.py`
-- SHA-256: `72f5cfd54a5d5e0ab1d0ce19d3c50529bc99c8ce89fafa99f8210819f07b8a86`
+- Deployable source commit: `69b81a6bac5bb082a8fb90f743c55e5967f006d9`
+- Reviewed code commit: `69b81a6bac5bb082a8fb90f743c55e5967f006d9`
+- Hash input: UTF-8 bytes emitted by `git show 69b81a6bac5bb082a8fb90f743c55e5967f006d9:contracts/organic_scope.py`
+- SHA-256: `163f14914d00720725efbaf4548b9a9523f05a18e12210597057e122564ed54f`
 - Private candidate specification: `SPECIFICATION.md`
 - Specification SHA-256: `bc4fb0fc3999cad0a635010ad789b80efa264aa983572cd5a3f4362450ca694b`
 - Network: Studionet, chain ID `61999`
 - Deployment classification: `INTENTIONALLY_FROZEN`; upgrader: none
 - Selected self-deployment wallet: `0x277bf20771129ae224042d23b0311c1ac5a9ac1b`
 
-The user confirmed that the frozen decision is understood and only the user will sign Studionet deployments. The authorization for review commit `9b9bca5944eb94cd2ca36c9519747c9d2cb852a4` was invalidated by this correction; this candidate requires fresh exact-revision authorization before deployment.
+The user confirmed that the frozen decision is understood and only the user will sign Studionet deployments. The authorization for review commit `25c37f864cbab77105beebdb4324cbe4b0ac8a60` was invalidated by this URL-boundary correction; this candidate requires fresh exact-revision authorization before deployment.
 
 ## Reproducible checks
 
 - `.venv-wsl/bin/python -m pip check` → no broken requirements.
-- `PYTHONUTF8=1 .venv-wsl/bin/gltest tests/direct/ -q` → 45 passed, including exact comparative-principle/payload wiring and historical identity-change paths; `cloudpickle==3.1.2` is dev-only.
+- `PYTHONUTF8=1 .venv-wsl/bin/gltest tests/direct/ -q` → 49 passed, including exact comparative-principle/payload wiring, historical identity-change paths, noncanonical numeric IPv4 aliases, and invalid port ranges; `cloudpickle==3.1.2` is dev-only.
 - `PYTHONUTF8=1 .venv-wsl/bin/genvm-lint check contracts/organic_scope.py --json` → lint passed 3; validation passed; 8 methods, 6 views, 2 writes, no constructor arguments; informational I200 only.
 - `npm test -- --run` → 3 files and 12 tests passed.
 - `npm run build` → TypeScript and Vite build passed; non-blocking SDK chunk-size warning only.
@@ -32,7 +32,7 @@ The user confirmed that the frozen decision is understood and only the user will
 | Source-hash ambiguity | Exact Git object input, command, and digest above. |
 | Restart-safe writes | `src/organicScopeClient.ts` persists the hash and method-specific readback intent before waiting, reconciles it before retry, and clears it only after authoritative readback. Malformed persistence blocks new writes. Tests cover unresolved finality, terminal failure, restart recovery, transient readback failure, successful readback, and malformed state in `src/transactionJournal.test.ts`. |
 | Wallet lifecycle | `src/App.tsx` handles account, chain, and disconnect events and exposes switch/disconnect recovery; event tests are in `src/walletProviders.test.ts`. |
-| Public URL boundary | `contracts/organic_scope.py` uses the standard `ipaddress` parser and rejects non-global IPv4/IPv6 literals, reserved local hostnames, credentials, malformed ports, and invalid hostname syntax; direct tests cover the rejection matrix. |
+| Public URL boundary | `contracts/organic_scope.py` uses the standard `ipaddress` parser and rejects non-global IPv4/IPv6 literals, legacy hexadecimal/noncanonical numeric IPv4 aliases, reserved local hostnames, credentials, ports outside `1..65535`, and invalid hostname syntax; direct tests cover the rejection matrix. |
 | Consensus identity boundary | GenLayer Comparative Equivalence requires exact decision/status/date/revision/history agreement and semantic non-contradiction for listing, operation, scope, SKU/variant, and certifier identity. Direct tests prove prose-only variation passes while certifier and SKU conflicts fail. |
 | Calendar-date boundary | `_canonical_date` uses deterministic calendar validation, including month lengths and leap years; direct tests cover valid ISO/US forms and invalid dates fail closed. |
 | Reassessment history boundary | Leader and validators independently classify the current evidence against the previous accepted identity as `UNCHANGED`, `MATERIAL_CHANGE`, or `AMBIGUOUS`. Unchanged decisions reject; material identity changes append; ambiguous comparisons append an `UNRESOLVED` safety record. Tests cover SKU, certifier, operation, scope, official revision, prose drift, and invalid history classification. |
