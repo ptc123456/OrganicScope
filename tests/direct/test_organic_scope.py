@@ -166,6 +166,43 @@ def test_rejects_invalid_frozen_claim_fields(
     assert contract.get_total_listings() == 0
 
 
+@pytest.mark.parametrize(
+    ("field", "limit"),
+    [
+        ("seller_name", 160),
+        ("product_name", 240),
+        ("sku_variant", 120),
+        ("organic_claim", 600),
+    ],
+)
+def test_accepts_non_bmp_frozen_field_at_exact_code_point_limit(
+    direct_vm, direct_deploy, field, limit
+):
+    contract = deploy(direct_vm, direct_deploy)
+    register(contract, **{field: "😀" * limit})
+    listing = json.loads(contract.get_listing(1))
+
+    assert len(listing[field]) == limit
+
+
+@pytest.mark.parametrize(
+    ("field", "limit"),
+    [
+        ("seller_name", 160),
+        ("product_name", 240),
+        ("sku_variant", 120),
+        ("organic_claim", 600),
+    ],
+)
+def test_rejects_non_bmp_frozen_field_above_code_point_limit(
+    direct_vm, direct_deploy, field, limit
+):
+    contract = direct_deploy("contracts/organic_scope.py")
+    with direct_vm.expect_revert():
+        register(contract, **{field: "😀" * (limit + 1)})
+    assert contract.get_total_listings() == 0
+
+
 def test_claim_fingerprint_binds_normalized_input_and_punctuation(
     direct_vm, direct_deploy
 ):

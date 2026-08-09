@@ -6,6 +6,7 @@ import {
   getListingBundle,
   reassessListing,
   registerAndAssess,
+  validateFrozenClaimFields,
   type WritePhase,
 } from "./organicScopeClient";
 import type { ListingBundle, Outcome } from "./types";
@@ -161,6 +162,12 @@ export default function App() {
 
   const register = async (event: FormEvent) => {
     event.preventDefault();
+    try {
+      validateFrozenClaimFields(sellerName, productName, skuVariant, organicClaim);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Frozen claim fields are invalid.");
+      return;
+    }
     const selected = requireWallet();
     if (!selected) return;
     setError("");
@@ -173,10 +180,10 @@ export default function App() {
         selected.account,
         listingUrl.trim(),
         nopId.trim(),
-        sellerName.trim(),
-        productName.trim(),
-        skuVariant.trim(),
-        organicClaim.trim(),
+        sellerName,
+        productName,
+        skuVariant,
+        organicClaim,
         phaseNotice,
         setActiveHash,
       );
@@ -271,10 +278,10 @@ export default function App() {
             <div className="panel-heading"><p className="eyebrow">New assessment</p><h2>Freeze a listing claim</h2></div>
             <label>Public product URL<input type="url" value={listingUrl} onChange={(event) => setListingUrl(event.target.value)} placeholder="https://seller.example/product" required /></label>
             <label>USDA NOP operation ID<input inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={nopId} onChange={(event) => setNopId(event.target.value.replace(/\D/g, ""))} placeholder="10 digits" required /></label>
-            <label>Seller or brand named on listing<input maxLength={160} value={sellerName} onChange={(event) => setSellerName(event.target.value)} required /></label>
-            <label>Exact product name<input maxLength={240} value={productName} onChange={(event) => setProductName(event.target.value)} required /></label>
-            <label>SKU or variant <span>(optional)</span><input maxLength={120} value={skuVariant} onChange={(event) => setSkuVariant(event.target.value)} /></label>
-            <label>Exact public organic claim<textarea maxLength={600} value={organicClaim} onChange={(event) => setOrganicClaim(event.target.value)} required /></label>
+            <label>Seller or brand named on listing<input value={sellerName} onChange={(event) => setSellerName(event.target.value)} required /></label>
+            <label>Exact product name<input value={productName} onChange={(event) => setProductName(event.target.value)} required /></label>
+            <label>SKU or variant <span>(optional)</span><input value={skuVariant} onChange={(event) => setSkuVariant(event.target.value)} /></label>
+            <label>Exact public organic claim<textarea value={organicClaim} onChange={(event) => setOrganicClaim(event.target.value)} required /></label>
             <p className="field-note">These caller-declared fields are frozen on-chain but remain untrusted until validators confirm them against the listing and the contract-derived USDA profile. After signing, the saved transaction continues through consensus even if you leave.</p>
             <button className="button button-primary" type="submit" disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "register" ? "Tracking transaction…" : "Register & assess"}</button>
             <button className="text-button" type="button" onClick={() => { setListingUrl(DEMO_URL); setNopId(DEMO_NOP); setSellerName(DEMO_SELLER); setProductName(DEMO_PRODUCT); setSkuVariant(DEMO_SKU); setOrganicClaim(DEMO_CLAIM); }}>Restore verified demo inputs</button>

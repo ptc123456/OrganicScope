@@ -2,12 +2,12 @@
 
 ## PRE_DEPLOY remediation candidate
 
-- Deployable source commit: `fe5600c27cf7ea83993f4105f8bad67c1823ae65`
-- Reviewed code commit: `fe5600c27cf7ea83993f4105f8bad67c1823ae65`
-- Hash input: UTF-8 bytes emitted by `git show fe5600c27cf7ea83993f4105f8bad67c1823ae65:contracts/organic_scope.py`
-- Contract SHA-256: `2d8edfaf0a3b6aa9954e4d215af215b1c7df5817aad01341a9bcca8403156c91`
+- Deployable source commit: `PENDING_SOURCE_COMMIT`
+- Reviewed code commit: `PENDING_SOURCE_COMMIT`
+- Hash input: UTF-8 bytes emitted by `git show PENDING_SOURCE_COMMIT:contracts/organic_scope.py`
+- Contract SHA-256: `PENDING_SOURCE_HASH`
 - Private candidate specification: `SPECIFICATION.md`
-- Specification SHA-256: `c3411f2381c738fb1e8a2fbe1caf50a943256f1cfec2835ced3a85e8199b6441`
+- Specification SHA-256: `PENDING_SPECIFICATION_HASH`
 - Network: Studionet, chain ID `61999`
 - Deployment classification: `INTENTIONALLY_FROZEN`; upgrader: none
 - Selected self-deployment wallet: `0x277bf20771129ae224042d23b0311c1ac5a9ac1b`
@@ -16,11 +16,11 @@ This package requires fresh exact-revision PRE_DEPLOY approval and a fresh user 
 
 ## Reproducible checks
 
-- WSL Direct Mode: `86 passed`
-- GenVM lint/validation: passed; `8` methods, `6` view methods, `2` write methods, zero constructor arguments; informational newer-runner notice only
-- Frontend tests: `4` files, `43` tests passed
-- TypeScript/Vite production build: passed; documented non-blocking SDK chunk-size warning only
-- Dependency and diff integrity: WSL `pip check`, `npm ls`, and `git diff --check` passed
+- WSL Direct Mode: `PENDING_FINAL_RESULT`
+- GenVM lint/validation: `PENDING_FINAL_RESULT`
+- Frontend tests: `PENDING_FINAL_RESULT`
+- TypeScript/Vite production build: `PENDING_FINAL_RESULT`
+- Dependency and diff integrity: `PENDING_FINAL_RESULT`
 
 ## Remediation controls
 
@@ -28,6 +28,7 @@ This package requires fresh exact-revision PRE_DEPLOY approval and a fresh user 
 | --- | --- |
 | Live failure classification | Diagnostic registration `0xa76864349be4c241e5a76437aa79d286e0b2a67fdcac430882ac6f90b24fe0e6` ended `CANCELED` with `max_recovery_cycles_exceeded` and recovery count `3`. Independent Explorer RPC readback returned `get_total_listings() == 0`. It is failed diagnostic evidence, never a successful proof. |
 | Frozen claim authority | Registration requires seller/brand, product, optional SKU/variant, and exact organic claim. Contract and frontend share one explicit Unicode whitespace set, including runtime-differing controls such as U+0085, U+001C, and U+FEFF, so journal intent, stored fields, and fingerprints canonicalize identically. |
+| Unicode length parity | Contract and frontend both count canonical frozen fields by Unicode code points. Native HTML UTF-16 `maxlength` is absent. Exact-limit and limit-plus-one emoji regressions cover seller `160`, product `240`, SKU `120`, and organic claim `600`. |
 | Consensus stability | Each validator independently renders both sources and performs one extraction. Consensus compares only consequential fields and deterministic fingerprints. Consequential strings are rejected rather than truncated and are bounded again after Unicode uppercase expansion. No-write and validator-disagreement regressions cover prefix, date, and case-expansion collisions. |
 | Source readiness | The listing keeps no fixed wait. The dynamic USDA profile restores a five-second post-load margin that previously rendered successfully. There is still only one LLM call per validator and no comparative second LLM. Live latency and agreement remain POST_DEPLOY_TEST requirements. |
 | History stability | The model no longer chooses `history_relation`. The contract deterministically derives `INITIAL`, `UNCHANGED`, `MATERIAL_CHANGE`, or `AMBIGUOUS` from completeness and the exact decision fingerprint. Unchanged evidence is a successful no-op; changed or incomplete evidence appends. |

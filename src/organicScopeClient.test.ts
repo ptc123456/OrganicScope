@@ -4,6 +4,7 @@ import {
   extractReturnedRevisionIndex,
   listingMatchesRegistrationIntent,
   normalizeFrozenField,
+  validateFrozenClaimFields,
   validateAssessmentRecord,
   validateListingBundleRecords,
   validateListingRecord,
@@ -166,5 +167,25 @@ describe("authoritative readback validation", () => {
     const second = await validateAssessmentRecord(appended, 1, 1);
     expect(validateListingBundleRecords(1, listing, [first], true).history).toHaveLength(1);
     expect(validateListingBundleRecords(1, listing, [first, second], true).current.revision_index).toBe(1);
+  });
+});
+
+describe("frozen claim Unicode limits", () => {
+  it.each([
+    ["seller", 160, (value: string) => validateFrozenClaimFields(value, "Product", "", "Organic")],
+    ["product", 240, (value: string) => validateFrozenClaimFields("Seller", value, "", "Organic")],
+    ["SKU", 120, (value: string) => validateFrozenClaimFields("Seller", "Product", value, "Organic")],
+    ["claim", 600, (value: string) => validateFrozenClaimFields("Seller", "Product", "", value)],
+  ])("accepts %s at exactly %i non-BMP code points", (_label, limit, validate) => {
+    expect(() => validate("😀".repeat(limit))).not.toThrow();
+  });
+
+  it.each([
+    ["seller", 160, (value: string) => validateFrozenClaimFields(value, "Product", "", "Organic")],
+    ["product", 240, (value: string) => validateFrozenClaimFields("Seller", value, "", "Organic")],
+    ["SKU", 120, (value: string) => validateFrozenClaimFields("Seller", "Product", value, "Organic")],
+    ["claim", 600, (value: string) => validateFrozenClaimFields("Seller", "Product", "", value)],
+  ])("rejects %s above its %i-code-point limit", (_label, limit, validate) => {
+    expect(() => validate("😀".repeat(limit + 1))).toThrow("Unicode characters");
   });
 });

@@ -49,6 +49,33 @@ export function normalizeFrozenField(value: string): string {
   return value.replace(FROZEN_WHITESPACE, " ").split(" ").filter(Boolean).join(" ");
 }
 
+export function validateFrozenClaimFields(
+  sellerName: string,
+  productName: string,
+  skuVariant: string,
+  organicClaim: string,
+): { sellerName: string; productName: string; skuVariant: string; organicClaim: string } {
+  const fields = {
+    sellerName: normalizeFrozenField(sellerName),
+    productName: normalizeFrozenField(productName),
+    skuVariant: normalizeFrozenField(skuVariant),
+    organicClaim: normalizeFrozenField(organicClaim),
+  };
+  const limits: Array<[keyof typeof fields, string, number, number]> = [
+    ["sellerName", "Seller name", 2, 160],
+    ["productName", "Product name", 2, 240],
+    ["skuVariant", "SKU or variant", 0, 120],
+    ["organicClaim", "Organic claim", 3, 600],
+  ];
+  for (const [key, label, minimum, maximum] of limits) {
+    const length = Array.from(fields[key]).length;
+    if (length < minimum || length > maximum) {
+      throw new Error(`${label} must contain ${minimum}-${maximum} Unicode characters after whitespace normalization.`);
+    }
+  }
+  return fields;
+}
+
 export function listingMatchesRegistrationIntent(
   expected: PendingTransaction["expected"],
   record: ListingRecord,
@@ -597,10 +624,16 @@ export async function registerAndAssess(
 ): Promise<TransactionResult> {
   const canonicalUrl = listingUrl.trim();
   const canonicalNopId = nopId.trim();
-  const canonicalSeller = normalizeFrozenField(sellerName);
-  const canonicalProduct = normalizeFrozenField(productName);
-  const canonicalSku = normalizeFrozenField(skuVariant);
-  const canonicalClaim = normalizeFrozenField(organicClaim);
+  const canonical = validateFrozenClaimFields(
+    sellerName,
+    productName,
+    skuVariant,
+    organicClaim,
+  );
+  const canonicalSeller = canonical.sellerName;
+  const canonicalProduct = canonical.productName;
+  const canonicalSku = canonical.skuVariant;
+  const canonicalClaim = canonical.organicClaim;
   const reconciled = await reconcilePendingWrite(account, onPhase, onSubmitted);
   if (reconciled) {
     if (pendingMatchesRequest(reconciled.pending, {

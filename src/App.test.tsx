@@ -30,4 +30,13 @@ describe("OrganicScope pre-deployment surface", () => {
     expect(screen.getByDisplayValue("BALT14")).not.toBeNull();
     expect(screen.getByDisplayValue("USDA Certified Organic")).not.toBeNull();
   });
+
+  it("does not impose UTF-16 native limits on Unicode claim fields", () => {
+    render(<App />);
+
+    expect(screen.getByLabelText("Seller or brand named on listing")).toHaveProperty("maxLength", -1);
+    expect(screen.getByLabelText("Exact product name")).toHaveProperty("maxLength", -1);
+    expect(screen.getByLabelText(/SKU or variant/)).toHaveProperty("maxLength", -1);
+    expect(screen.getByLabelText("Exact public organic claim")).toHaveProperty("maxLength", -1);
+  });
 });
