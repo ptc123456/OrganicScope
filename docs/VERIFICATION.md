@@ -2,12 +2,12 @@
 
 ## PRE_DEPLOY remediation candidate
 
-- Deployable source commit: `PENDING_SOURCE_COMMIT`
-- Reviewed code commit: `PENDING_SOURCE_COMMIT`
-- Hash input: UTF-8 bytes emitted by `git show PENDING_SOURCE_COMMIT:contracts/organic_scope.py`
-- Contract SHA-256: `PENDING_SOURCE_HASH`
+- Deployable source commit: `3388e0d2b712111ab6104c5cf29e18e224ee79c7`
+- Reviewed code commit: `3388e0d2b712111ab6104c5cf29e18e224ee79c7`
+- Hash input: UTF-8 bytes emitted by `git show 3388e0d2b712111ab6104c5cf29e18e224ee79c7:contracts/organic_scope.py`
+- Contract SHA-256: `2d8edfaf0a3b6aa9954e4d215af215b1c7df5817aad01341a9bcca8403156c91`
 - Private candidate specification: `SPECIFICATION.md`
-- Specification SHA-256: `PENDING_SPECIFICATION_HASH`
+- Specification SHA-256: `b2beef9d6da25ca338d2665837c80302587a27a424d8ff3c66be3d762c82cfb3`
 - Network: Studionet, chain ID `61999`
 - Deployment classification: `INTENTIONALLY_FROZEN`; upgrader: none
 - Selected self-deployment wallet: `0x277bf20771129ae224042d23b0311c1ac5a9ac1b`
@@ -16,11 +16,11 @@ This package requires fresh exact-revision PRE_DEPLOY approval and a fresh user 
 
 ## Reproducible checks
 
-- WSL Direct Mode: `PENDING_FINAL_RESULT`
-- GenVM lint/validation: `PENDING_FINAL_RESULT`
-- Frontend tests: `PENDING_FINAL_RESULT`
-- TypeScript/Vite production build: `PENDING_FINAL_RESULT`
-- Dependency and diff integrity: `PENDING_FINAL_RESULT`
+- WSL Direct Mode: `94 passed`
+- GenVM lint/validation: passed; `8` methods, `6` view methods, `2` write methods, zero constructor arguments; informational newer-runner notice only
+- Frontend tests: `4` files, `52` tests passed
+- TypeScript/Vite production build: passed; documented non-blocking SDK chunk-size warning only
+- Dependency and diff integrity: WSL `pip check`, `npm ls`, and `git diff --check` passed
 
 ## Remediation controls
 
