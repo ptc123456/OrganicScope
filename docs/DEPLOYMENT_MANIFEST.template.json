@@ -5,8 +5,8 @@
   "rpc": "https://studio.genlayer.com/api",
   "explorer": "https://explorer-studio.genlayer.com",
   "contract": "OrganicScope",
-  "contract_address": null,
-  "deployment_transaction": null,
+  "contract_address": "0x7F6cfDA234C50a96825b80ac886623124C309189",
+  "deployment_transaction": "0x41b1e7128586c9234c49e681a632bfd28831d801d1567c34a6c56e1613df424f",
   "source_commit": "3388e0d2b712111ab6104c5cf29e18e224ee79c7",
   "reviewed_code_commit": "3388e0d2b712111ab6104c5cf29e18e224ee79c7",
   "source_hash_algorithm": "SHA-256",
@@ -19,5 +19,14 @@
   "upgrader": null,
   "deployment_classification": "INTENTIONALLY_FROZEN",
   "linked_contracts": [],
-  "configuration_transactions": []
+  "configuration_transactions": [],
+  "post_deploy_test": {
+    "registration_transaction": "0x145357cb536165d5bd73de99c36ca70c7a94e141df859f0c1ec332a5f84cb7fb",
+    "reassessment_transaction": "0xd18b1d87904167dcdada35c7e702dada58e1f52c3d5e2b4b214e0308483c8621",
+    "listing_id": 1,
+    "assessment_revision": 0,
+    "assessment_count": 1,
+    "outcome": "SUPPORTED_BY_RECORD",
+    "marketplace_eligible": true
+  }
 }

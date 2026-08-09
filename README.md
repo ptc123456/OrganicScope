@@ -6,7 +6,7 @@ It is an evidence relationship assessment, not an organic certificate. It does n
 
 ## Current release state
 
-The source, contract, frontend, tests, and Studionet integration surface are implemented locally. A frozen diagnostic deployment reached a fast leader result but its first registration exhausted recovery cycles because exact model-generated identity wording was too unstable for heterogeneous validators; no state was written. This remediation freezes the caller-declared claim deterministically, compares only independently derived consequence fields, restores a reliable USDA render margin, and keeps one LLM call per validator. A replacement address is intentionally not configured until the corrected revision passes review and deployment.
+The PRE_DEPLOY-approved source is deployed as an intentionally frozen Studionet candidate at [`0x7F6cfDA234C50a96825b80ac886623124C309189`](https://explorer-studio.genlayer.com/address/0x7F6cfDA234C50a96825b80ac886623124C309189). Deployment, supported registration, and unchanged reassessment each finalized with validator majority agreement and successful execution. Authoritative readback confirms one listing, one assessment at revision `0`, outcome `SUPPORTED_BY_RECORD`, and marketplace eligibility `true`. The candidate still requires anonymous POST_DEPLOY_TEST approval before GitHub/Vercel release work.
 
 The required network is GenLayer Studionet:
 
@@ -60,7 +60,7 @@ On Windows, the current Direct Mode runner has a temporary-stdin cleanup defect;
 
 ## Frontend configuration after deployment
 
-After a real contract is deployed to Studionet and its address is read back from the finalized deployment receipt, set `VITE_CONTRACT_ADDRESS` in the deployment environment. Do not put a placeholder or caller-supplied address in production configuration. The dapp enumerates EIP-6963 and legacy providers, shows a provider selector, and requests accounts only after the user chooses one. It handles account, chain, and provider-disconnect events and exposes wallet switching, Studionet recovery, and disconnect controls.
+For an approved deployment target, set `VITE_CONTRACT_ADDRESS` in the deployment environment from the finalized manifest. Do not put a placeholder or unverified caller-supplied address in production configuration. The dapp enumerates EIP-6963 and legacy providers, shows a provider selector, and requests accounts only after the user chooses one. It handles account, chain, and provider-disconnect events and exposes wallet switching, Studionet recovery, and disconnect controls.
 
 Each write records its transaction hash in browser storage before waiting and immediately exposes an Explorer link. The journal binds chain, contract, wallet, method, and the complete frozen-claim or reassessment intent. A recovered result is reused only for that exact intent; a different request must be retried after recovery. Only irreversible cancellation or a finalized failure releases a failed journal. `UNDETERMINED`, leader/validator timeouts, and RPC/finality uncertainty retain the hash for later reconciliation. The user may leave while consensus continues.
 
@@ -81,6 +81,6 @@ The reference demo pair used for local mocks and UI copy is:
 
 The contract never accepts a seller-provided certificate mirror as authoritative evidence. Missing, stale-looking, conflicting, inaccessible, or materially truncated evidence cannot produce `SUPPORTED_BY_RECORD`.
 
-## Not yet claimed
+## Release boundary
 
-No replacement Studionet release deployment, GitHub push, Vercel deployment, or public release is claimed by this repository until the required account/wallet/team identity checks, live evidence, and PRE_DEPLOY / POST_DEPLOY_TEST / POST_GITHUB_VERCEL_FINAL anonymous co-review checkpoints are complete. Earlier addresses and transactions are diagnostic evidence only.
+The Studionet candidate deployment and its live test evidence are recorded in `docs/VERIFICATION.md`. GitHub push, Vercel deployment, public release, and final completion are not claimed until the remaining identity checks and POST_DEPLOY_TEST / POST_GITHUB_VERCEL_FINAL anonymous co-review checkpoints are complete. Earlier addresses remain diagnostic evidence only.
