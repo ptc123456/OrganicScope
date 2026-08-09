@@ -1,0 +1,151 @@
+import json
+
+import pytest
+
+
+LISTING_URL = "https://wildlyorganic.com/products/popcorn-oil-butter-alternative"
+NOP_ID = "9092131601"
+
+
+def extracted(**overrides):
+    result = {
+        "nop_id": NOP_ID,
+        "listing_title": "Butter Alternative",
+        "listing_brand": "Wildly Organic",
+        "listing_sku": "BALT14",
+        "organic_claim": "USDA Certified Organic",
+        "product_basis": "Organic coconut oil and organic red palm oil",
+        "operation_name": "Wildly Organic LLC",
+        "operation_status": "Certified",
+        "operation_status_effective_date": "2022-02-14",
+        "scope_name": "Handling",
+        "scope_status": "Certified",
+        "scope_effective_date": "2022-07-15",
+        "certified_product_summary": (
+            "Butter Alternative; Coconut Oil; Red Palm Oil"
+        ),
+        "certifier": "Organic Certifiers, Inc.",
+        "official_revision": "2026-06-09",
+        "identity_match": "MATCH",
+        "product_mapping": "MATCH",
+        "mapping_basis": "Butter Alternative and both named oils appear in scope.",
+        "explanation": "The frozen listing claim is supported by this record.",
+        "evidence_complete": True,
+    }
+    result.update(overrides)
+    return result
+
+
+def register_mocks(vm, payload):
+    vm.mock_web(
+        r"wildlyorganic\.com/products/popcorn-oil-butter-alternative",
+        {"method": "GET", "status": 200, "body": "Butter Alternative listing"},
+    )
+    vm.mock_web(
+        r"organic\.ams\.usda\.gov/Integrity/CP/OPP\?nopid=9092131601",
+        {"method": "GET", "status": 200, "body": "Official operation record"},
+    )
+    vm.mock_llm(r"Assess only whether the exact listing claim", json.dumps(payload))
+
+
+def deploy(direct_vm, direct_deploy, payload=None):
+    direct_vm.strict_mocks = True
+    direct_vm.check_pickling = True
+    register_mocks(direct_vm, payload or extracted())
+    return direct_deploy("contracts/organic_scope.py")
+
+
+def test_supported_registration_and_reads(direct_vm, direct_deploy):
+    contract = deploy(direct_vm, direct_deploy)
+
+    listing_id = contract.register_and_assess(LISTING_URL, NOP_ID)
+
+    assert listing_id == 1
+    assert contract.get_total_listings() == 1
+    assert contract.get_assessment_count(1) == 1
+    assessment = json.loads(contract.get_current_assessment(1))
+    assert assessment["outcome"] == "SUPPORTED_BY_RECORD"
+    assert assessment["listing_fingerprint"]
+    assert assessment["usda_evidence_fingerprint"]
+    assert contract.get_marketplace_eligibility(1) is True
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected"),
+    [
+        ({"operation_status": "Suspended"}, "STATUS_INVALID"),
+        ({"identity_match": "MISMATCH"}, "OPERATION_IDENTITY_MISMATCH"),
+        ({"product_mapping": "MISMATCH"}, "SCOPE_OR_PRODUCT_MISMATCH"),
+        ({"product_mapping": "AMBIGUOUS"}, "PRODUCT_MAPPING_AMBIGUOUS"),
+        ({"certifier": "", "evidence_complete": False}, "UNRESOLVED"),
+        ({"nop_id": "0000000000"}, "UNRESOLVED"),
+    ],
+)
+def test_fail_closed_outcomes(direct_vm, direct_deploy, overrides, expected):
+    contract = deploy(direct_vm, direct_deploy, extracted(**overrides))
+
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+    assessment = json.loads(contract.get_current_assessment(1))
+
+    assert assessment["outcome"] == expected
+    assert contract.get_marketplace_eligibility(1) is False
+
+
+@pytest.mark.parametrize(
+    ("url", "nop_id"),
+    [
+        ("http://example.com/product", NOP_ID),
+        ("https://localhost/product", NOP_ID),
+        ("https://127.0.0.1/product", NOP_ID),
+        ("https://example.com/product#claim", NOP_ID),
+        ("https://user@example.com/product", NOP_ID),
+        ("https://example.com/product", "123"),
+    ],
+)
+def test_rejects_invalid_inputs(direct_vm, direct_deploy, url, nop_id):
+    contract = direct_deploy("contracts/organic_scope.py")
+    with direct_vm.expect_revert():
+        contract.register_and_assess(url, nop_id)
+    assert contract.get_total_listings() == 0
+
+
+def test_unchanged_reassessment_is_rejected(direct_vm, direct_deploy):
+    contract = deploy(direct_vm, direct_deploy)
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+
+    with direct_vm.expect_revert("Evidence package is unchanged"):
+        contract.reassess(1)
+
+    assert contract.get_assessment_count(1) == 1
+
+
+def test_changed_official_revision_appends(direct_vm, direct_deploy):
+    contract = deploy(direct_vm, direct_deploy)
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+    direct_vm.clear_mocks()
+    register_mocks(direct_vm, extracted(official_revision="2026-08-09"))
+
+    revision = contract.reassess(1)
+
+    assert revision == 1
+    assert contract.get_assessment_count(1) == 2
+    assert json.loads(contract.get_assessment(1, 1))["official_revision"] == "2026-08-09"
+
+
+def test_validator_disagrees_on_decisive_result(direct_vm, direct_deploy):
+    contract = deploy(direct_vm, direct_deploy)
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+    direct_vm.clear_mocks()
+    register_mocks(direct_vm, extracted(product_mapping="MISMATCH"))
+
+    assert direct_vm.run_validator() is False
+
+
+def test_unavailable_source_does_not_write(direct_vm, direct_deploy):
+    direct_vm.strict_mocks = True
+    contract = direct_deploy("contracts/organic_scope.py")
+
+    with pytest.raises(Exception):
+        contract.register_and_assess(LISTING_URL, NOP_ID)
+
+    assert contract.get_total_listings() == 0
