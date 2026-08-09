@@ -131,7 +131,10 @@ def _public_listing_host(authority: str) -> bool:
         and len(label) <= 63
         and not label.startswith("-")
         and not label.endswith("-")
-        and all(char.isalnum() or char == "-" for char in label)
+        and all(
+            char in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
+            for char in label
+        )
         for label in labels
     )
 

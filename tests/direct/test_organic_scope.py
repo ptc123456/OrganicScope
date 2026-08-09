@@ -193,6 +193,8 @@ def test_fail_closed_outcomes(direct_vm, direct_deploy, overrides, expected):
         ("https://127.1/product", NOP_ID),
         ("https://0x7f.0.0.1/product", NOP_ID),
         ("https://0x7f.1/product", NOP_ID),
+        ("https://１２７.０.０.１/product", NOP_ID),
+        ("https://０ｘ７ｆ.０.０.１/product", NOP_ID),
         ("https://169.254.10.4/product", NOP_ID),
         ("https://172.16.0.10/product", NOP_ID),
         ("https://[::1]/product", NOP_ID),
