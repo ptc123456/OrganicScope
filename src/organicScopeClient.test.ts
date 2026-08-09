@@ -92,6 +92,30 @@ describe("registration return decoding", () => {
       result_name: "MAJORITY_AGREE",
       consensus_data: { leader_receipt: [{ mode: "leader", execution_result: "SUCCESS" }] },
     })).toEqual({ consensusSucceeded: true, executionSucceeded: null });
+  });
+
+  it("rejects a recognized consensus alias combined with an unknown alias", () => {
+    expect(normalizeFinalizedReceipt({
+      resultName: "FUTURE_UNKNOWN_ALIAS",
+      result_name: "MAJORITY_AGREE",
+    }).consensusSucceeded).toBeNull();
+  });
+
+  it.each([6, {}, false])("rejects a recognized consensus alias combined with invalid %j", (invalid) => {
+    expect(normalizeFinalizedReceipt({
+      resultName: invalid,
+      result_name: "MAJORITY_AGREE",
+    }).consensusSucceeded).toBeNull();
+  });
+
+  it("accepts equal recognized consensus aliases", () => {
+    expect(normalizeFinalizedReceipt({
+      resultName: "MAJORITY_AGREE",
+      result_name: "MAJORITY_AGREE",
+    }).consensusSucceeded).toBe(true);
+  });
+
+  it("rejects conflicting recognized consensus aliases", () => {
     expect(normalizeFinalizedReceipt({
       resultName: "MAJORITY_DISAGREE",
       result_name: "MAJORITY_AGREE",

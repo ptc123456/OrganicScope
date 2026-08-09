@@ -138,9 +138,17 @@ export function normalizeFinalizedReceipt(receipt: unknown): {
     consensus_data?: { leader_receipt?: unknown };
   };
   const knownConsensus = Object.values(ConsensusResult) as string[];
-  const consensusNames = [...new Set([value.resultName, value.result_name]
-    .filter((item): item is string => typeof item === "string" && knownConsensus.includes(item)))];
-  const consensus = consensusNames.length === 1 ? consensusNames[0] : null;
+  const presentConsensusAliases = [value.resultName, value.result_name]
+    .filter((item) => item !== undefined && item !== null);
+  const consensusAliasesValid = presentConsensusAliases.every(
+    (item) => typeof item === "string" && knownConsensus.includes(item),
+  );
+  const consensusNames = consensusAliasesValid
+    ? [...new Set(presentConsensusAliases as string[])]
+    : [];
+  const consensus = consensusNames.length === 1
+    ? consensusNames[0]
+    : null;
   const consensusSucceeded = consensus === ConsensusResult.MAJORITY_AGREE
     ? true
     : consensus !== null && knownConsensus.includes(consensus)
