@@ -57,4 +57,5 @@ export interface ListingBundle {
 export interface TransactionResult {
   hash: `0x${string}`;
   listingId: number;
+  changed: boolean;
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   completePendingReadback,
+  didAppendAssessment,
   guardReceiptBeforeReadback,
   loadPendingTransaction,
   PENDING_TRANSACTION_KEY,
@@ -61,5 +62,17 @@ describe("transaction journal", () => {
     await expect(completePendingReadback(readback)).resolves.toEqual({ pending, result: 1 });
     expect(readback).toHaveBeenCalledWith(pending);
     expect(loadPendingTransaction()).toBeNull();
+  });
+
+  it("accepts an unchanged reassessment as an exact no-op", () => {
+    expect(didAppendAssessment(1, 1)).toBe(false);
+  });
+
+  it("accepts exactly one appended reassessment", () => {
+    expect(didAppendAssessment(1, 2)).toBe(true);
+  });
+
+  it("rejects ambiguous reassessment counts", () => {
+    expect(() => didAppendAssessment(1, 3)).toThrow("append-or-noop");
   });
 });

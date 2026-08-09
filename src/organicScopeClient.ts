@@ -16,6 +16,7 @@ import type {
 import type { Eip1193Provider } from "./walletProviders";
 import {
   completePendingReadback,
+  didAppendAssessment,
   guardReceiptBeforeReadback,
   loadPendingTransaction,
   savePendingTransaction,
@@ -40,16 +41,14 @@ const readClient = createClient({ chain: studionet });
 
 export type WritePhase = "reconciling" | "signing" | "pending" | "consensus" | "finalized" | "readback";
 
-async function verifyPendingReadback(pending: PendingTransaction): Promise<number> {
+async function verifyPendingReadback(pending: PendingTransaction): Promise<{ listingId: number; changed: boolean }> {
   if (pending.functionName === "reassess") {
     const listingId = pending.expected.listingId;
     if (!listingId) throw new Error("The reassessment journal has no listing ID.");
     const after = await getAssessmentCount(listingId);
-    if (after !== pending.expected.before + 1) {
-      throw new Error("Finalized reassessment has no exact revision readback.");
-    }
+    const changed = didAppendAssessment(pending.expected.before, after);
     await getListingBundle(listingId);
-    return listingId;
+    return { listingId, changed };
   }
 
   const { before, listingUrl, nopId } = pending.expected;
@@ -64,7 +63,7 @@ async function verifyPendingReadback(pending: PendingTransaction): Promise<numbe
   const exact = candidates.filter(({ record }) => record.listing_url === listingUrl && record.nop_id === nopId);
   if (exact.length !== 1) throw new Error("Finalized registration readback is ambiguous; inspect the recorded hash.");
   await getListingBundle(exact[0].id);
-  return exact[0].id;
+  return { listingId: exact[0].id, changed: true };
 }
 
 async function waitForSuccessfulFinality(hash: `0x${string}`, onPhase?: (phase: WritePhase) => void): Promise<void> {
@@ -86,15 +85,19 @@ async function waitForSuccessfulFinality(hash: `0x${string}`, onPhase?: (phase: 
 
 type ReconciledWrite = { pending: PendingTransaction; result: TransactionResult };
 
-async function reconcilePendingWrite(onPhase?: (phase: WritePhase) => void): Promise<ReconciledWrite | null> {
+async function reconcilePendingWrite(
+  onPhase?: (phase: WritePhase) => void,
+  onSubmitted?: (hash: `0x${string}`) => void,
+): Promise<ReconciledWrite | null> {
   const existing = loadPendingTransaction();
   if (!existing) return null;
+  onSubmitted?.(existing.hash);
   onPhase?.("reconciling");
   await waitForSuccessfulFinality(existing.hash, onPhase);
   onPhase?.("readback");
   const completed = await completePendingReadback(verifyPendingReadback);
   if (!completed) throw new Error("The recorded transaction journal disappeared before readback.");
-  return { pending: completed.pending, result: { hash: completed.pending.hash, listingId: completed.result } };
+  return { pending: completed.pending, result: { hash: completed.pending.hash, ...completed.result } };
 }
 
 function requireAddress(): Address {
@@ -204,6 +207,7 @@ async function finalizedWrite(
   args: (string | bigint)[],
   expected: PendingTransaction["expected"],
   onPhase?: (phase: WritePhase) => void,
+  onSubmitted?: (hash: `0x${string}`) => void,
 ): Promise<`0x${string}`> {
   await ensureStudionet(provider);
   onPhase?.("signing");
@@ -219,6 +223,7 @@ async function finalizedWrite(
     value: 0n,
   }) as Hash;
   savePendingTransaction({ hash: hash as `0x${string}`, functionName, account, startedAt: new Date().toISOString(), expected });
+  onSubmitted?.(hash as `0x${string}`);
   onPhase?.("pending");
   await waitForSuccessfulFinality(hash as `0x${string}`, onPhase);
   return hash as `0x${string}`;
@@ -230,8 +235,9 @@ export async function registerAndAssess(
   listingUrl: string,
   nopId: string,
   onPhase?: (phase: WritePhase) => void,
+  onSubmitted?: (hash: `0x${string}`) => void,
 ): Promise<TransactionResult> {
-  const reconciled = await reconcilePendingWrite(onPhase);
+  const reconciled = await reconcilePendingWrite(onPhase, onSubmitted);
   if (reconciled) {
     if (reconciled.pending.functionName === "register_and_assess") return reconciled.result;
     throw new Error(`Recovered ${reconciled.pending.functionName} transaction ${reconciled.pending.hash}; no new write was sent.`);
@@ -244,11 +250,12 @@ export async function registerAndAssess(
     [listingUrl, nopId],
     { before, listingUrl, nopId },
     onPhase,
+    onSubmitted,
   );
   onPhase?.("readback");
   const completed = await completePendingReadback(verifyPendingReadback);
   if (!completed) throw new Error("Transaction journal disappeared before registration readback.");
-  return { hash, listingId: completed.result };
+  return { hash, ...completed.result };
 }
 
 export async function reassessListing(
@@ -256,8 +263,9 @@ export async function reassessListing(
   account: `0x${string}`,
   listingId: number,
   onPhase?: (phase: WritePhase) => void,
+  onSubmitted?: (hash: `0x${string}`) => void,
 ): Promise<TransactionResult> {
-  const reconciled = await reconcilePendingWrite(onPhase);
+  const reconciled = await reconcilePendingWrite(onPhase, onSubmitted);
   if (reconciled) {
     if (reconciled.pending.functionName === "reassess") return reconciled.result;
     throw new Error(`Recovered ${reconciled.pending.functionName} transaction ${reconciled.pending.hash}; no new write was sent.`);
@@ -270,9 +278,10 @@ export async function reassessListing(
     [BigInt(listingId)],
     { before, listingId },
     onPhase,
+    onSubmitted,
   );
   onPhase?.("readback");
   const completed = await completePendingReadback(verifyPendingReadback);
   if (!completed) throw new Error("Transaction journal disappeared before reassessment readback.");
-  return { hash, listingId: completed.result };
+  return { hash, ...completed.result };
 }

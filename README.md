@@ -6,7 +6,7 @@ It is an evidence relationship assessment, not an organic certificate. It does n
 
 ## Current release state
 
-The source, contract, frontend, tests, and Studionet integration surface are implemented locally. An earlier diagnostic deployment reached finality, but its first assessment ended `MAJORITY_DISAGREE` and wrote no listing; it is not the current release contract. A replacement address is intentionally not configured until the corrected revision passes review and deployment. Until `VITE_CONTRACT_ADDRESS` is set to that real replacement address, the frontend stays in an honest pre-deployment state and disables reads and writes.
+The source, contract, frontend, tests, and Studionet integration surface are implemented locally. The latest frozen diagnostic deployment proved a supported live assessment, but an unchanged reassessment took about 135 seconds and finalized with an execution error. That address is not a release contract. This performance-remediation revision removes an extra comparator LLM call, cuts fixed browser waits, and makes unchanged reassessment a successful no-op. A replacement address is intentionally not configured until the corrected revision passes review and deployment.
 
 The required network is GenLayer Studionet:
 
@@ -27,7 +27,7 @@ The required network is GenLayer Studionet:
 - `get_current_assessment(listing_id)`
 - `get_marketplace_eligibility(listing_id)`
 
-The contract derives the official USDA profile URL from the NOP ID. It renders both the listing and USDA profile inside nondeterministic execution, extracts bounded structured facts, and stores full listing and USDA evidence hashes. Validators independently perform the same assessment and use GenLayer's Comparative Equivalence Principle: decision fields, normalized dates, and the relation to the previous accepted identity must match exactly; identity evidence must not contradict; equivalent free-form wording may differ. Storage writes happen only after consensus. Prose-only reassessments are rejected, material identity changes append, and ambiguous historical comparisons append an `UNRESOLVED` safety record.
+The contract derives the official USDA profile URL from the NOP ID. It renders both the listing and USDA profile inside nondeterministic execution, extracts bounded structured facts, and stores full listing and USDA evidence hashes. Each validator independently performs the assessment once. A deterministic projection then requires exact consequence/status/date/history agreement and normalized title, brand, SKU, organic-claim, operation, scope, and certifier identity agreement without running a second comparator LLM. Free-form supporting prose may differ. Storage writes happen only after consensus. Prose-only reassessments return the existing revision as a successful no-op, material identity changes append, and ambiguous historical comparisons append an `UNRESOLVED` safety record.
 
 Outcomes are `SUPPORTED_BY_RECORD`, `OPERATION_IDENTITY_MISMATCH`, `STATUS_INVALID`, `SCOPE_OR_PRODUCT_MISMATCH`, `PRODUCT_MAPPING_AMBIGUOUS`, and `UNRESOLVED`. Marketplace eligibility is true only for the current `SUPPORTED_BY_RECORD` assessment.
 
@@ -60,7 +60,7 @@ On Windows, the current Direct Mode runner has a temporary-stdin cleanup defect;
 
 After a real contract is deployed to Studionet and its address is read back from the finalized deployment receipt, set `VITE_CONTRACT_ADDRESS` in the deployment environment. Do not put a placeholder or caller-supplied address in production configuration. The dapp enumerates EIP-6963 and legacy providers, shows a provider selector, and requests accounts only after the user chooses one. It handles account, chain, and provider-disconnect events and exposes wallet switching, Studionet recovery, and disconnect controls.
 
-Each write records its transaction hash in browser storage before waiting. A later attempt reconciles that hash to a terminal result before permitting another write. The UI reports signing, submission, consensus, finalization, and authoritative readback as separate phases; it does not present a write as successful before readback.
+Each write records its transaction hash in browser storage before waiting and immediately exposes an Explorer link. A later attempt reconciles that hash to a terminal result before permitting another write. The user may leave while consensus continues. The UI reports signing, submission, consensus, finalization, and authoritative readback as separate phases, and distinguishes an appended reassessment from a successful unchanged no-op; it never presents a write as successful before readback.
 
 ## Deployment and recovery
 

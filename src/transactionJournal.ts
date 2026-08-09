@@ -61,6 +61,13 @@ export function guardReceiptBeforeReadback(
   }
 }
 
+export function didAppendAssessment(before: number, after: number): boolean {
+  if (after !== before && after !== before + 1) {
+    throw new Error("Finalized reassessment has no exact append-or-noop readback.");
+  }
+  return after === before + 1;
+}
+
 export async function completePendingReadback<T>(
   readback: (pending: PendingTransaction) => Promise<T>,
   storage: Storage = window.localStorage,

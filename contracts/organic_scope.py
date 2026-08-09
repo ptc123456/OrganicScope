@@ -16,30 +16,6 @@ OUTCOMES = (
     "PRODUCT_MAPPING_AMBIGUOUS",
     "UNRESOLVED",
 )
-EQUIVALENCE_PRINCIPLE = """
-OrganicScope equivalence rules:
-- outcome, nop_id, operation_status, operation_status_effective_date,
-  scope_status, scope_effective_date, official_revision, identity_match,
-  product_mapping, history_relation, evidence_complete, decision_fingerprint,
-  and consensus_fingerprint must match exactly after normalization. listing_url
-  must also be identical.
-- Listing title, brand, SKU/variant, organic claim, operation name, scope name,
-  and certifier must describe the same identities and must not contradict.
-  Differences in case, punctuation, harmless abbreviation, or organization display
-  style are acceptable only when they clearly identify the same entity or variant.
-- product_basis, certified_product_summary, mapping_basis, and explanation may
-  differ in wording or breadth only when they support the same exact decision and
-  contain no material factual contradiction.
-- listing_fingerprint and usda_evidence_fingerprint are audit digests of each
-  extraction. Their mismatch alone is acceptable when it results only from the
-  permitted wording, breadth, case, punctuation, abbreviation, or display-style
-  differences above; never use a digest mismatch to ignore a material conflict.
-Return false for a different operation, certifier, SKU/variant, status, date,
-scope, product relationship, historical-change classification, completeness
-judgment, or outcome.
-"""
-
-
 def _clean(value, limit: int) -> str:
     if not isinstance(value, str):
         return ""
@@ -54,6 +30,10 @@ def _upper_enum(value, allowed: tuple[str, ...]) -> str:
 def _fingerprint(fields: dict[str, str]) -> str:
     canonical = json.dumps(fields, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _identity_key(value) -> str:
+    return "".join(char.lower() for char in _clean(value, 240) if char.isalnum())
 
 
 def _canonical_date(value) -> str:
@@ -285,15 +265,41 @@ def _normalize_assessment(
     return assessment
 
 
+def _consensus_projection(assessment: dict) -> dict:
+    return {
+        "listing_url": assessment.get("listing_url", ""),
+        "outcome": assessment.get("outcome", ""),
+        "nop_id": assessment.get("nop_id", ""),
+        "operation_status": assessment.get("operation_status", ""),
+        "operation_status_effective_date": assessment.get(
+            "operation_status_effective_date", ""
+        ),
+        "scope_name": assessment.get("scope_name", ""),
+        "scope_status": assessment.get("scope_status", ""),
+        "scope_effective_date": assessment.get("scope_effective_date", ""),
+        "official_revision": assessment.get("official_revision", ""),
+        "identity_match": assessment.get("identity_match", ""),
+        "product_mapping": assessment.get("product_mapping", ""),
+        "history_relation": assessment.get("history_relation", ""),
+        "evidence_complete": assessment.get("evidence_complete") is True,
+        "decision_fingerprint": assessment.get("decision_fingerprint", ""),
+        "consensus_fingerprint": assessment.get("consensus_fingerprint", ""),
+        "listing_title": _identity_key(assessment.get("listing_title", "")),
+        "listing_brand": _identity_key(assessment.get("listing_brand", "")),
+        "listing_sku": _identity_key(assessment.get("listing_sku", "")),
+        "organic_claim": _identity_key(assessment.get("organic_claim", "")),
+        "operation_name": _identity_key(assessment.get("operation_name", "")),
+        "certifier": _identity_key(assessment.get("certifier", "")),
+    }
+
+
 def _perform_assessment(
     listing_url: str, nop_id: str, previous_assessment: dict | None
 ) -> dict:
-    listing_text = gl.nondet.web.render(
-        listing_url, mode="text", wait_after_loaded="5s"
-    )
+    listing_text = gl.nondet.web.render(listing_url, mode="text")
     usda_url = USDA_PROFILE_BASE + nop_id
     usda_text = gl.nondet.web.render(
-        usda_url, mode="text", wait_after_loaded="5s"
+        usda_url, mode="text", wait_after_loaded="1s"
     )
     previous_identity = None
     if previous_assessment is not None:
@@ -400,10 +406,15 @@ class OrganicScope(gl.Contract):
         def leader_fn():
             return _perform_assessment(listing_url, nop_id, previous_assessment)
 
-        return gl.eq_principle.prompt_comparative(
-            leader_fn,
-            principle=EQUIVALENCE_PRINCIPLE,
-        )
+        def validator_fn(leader_result):
+            if not isinstance(leader_result, gl.vm.Return):
+                return False
+            validator_assessment = leader_fn()
+            return _consensus_projection(
+                leader_result.calldata
+            ) == _consensus_projection(validator_assessment)
+
+        return gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
 
     def _append_assessment(self, listing_id: u256, assessment: dict) -> u256:
         revision_index = self.assessment_counts.get(listing_id, 0)
@@ -417,7 +428,7 @@ class OrganicScope(gl.Contract):
                 == assessment.get("decision_fingerprint")
             )
             if unchanged:
-                raise gl.vm.UserError("Evidence package is unchanged")
+                return revision_index - 1
 
         assessment["listing_id"] = int(listing_id)
         assessment["revision_index"] = int(revision_index)

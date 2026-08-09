@@ -44,6 +44,7 @@ export default function App() {
   const [busy, setBusy] = useState<"register" | "lookup" | "reassess" | "">("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [activeHash, setActiveHash] = useState<`0x${string}` | null>(null);
   const lookupRef = useRef<HTMLInputElement>(null);
 
   const deploymentReady = Boolean(CONTRACT_ADDRESS);
@@ -102,8 +103,8 @@ export default function App() {
     const copy: Record<WritePhase, string> = {
       reconciling: "Reconciling any previous transaction before retrying…",
       signing: "Waiting for wallet signature…",
-      pending: "Transaction submitted; tracking its hash…",
-      consensus: "Waiting for validator consensus…",
+      pending: "Transaction submitted and saved locally; you may leave and resume later.",
+      consensus: "Independent validators are checking live evidence in the background…",
       finalized: "Transaction finalized; checking execution result…",
       readback: "Reading the authoritative contract state back…",
     };
@@ -155,10 +156,11 @@ export default function App() {
     const selected = requireWallet();
     if (!selected) return;
     setError("");
+    setActiveHash(null);
     setNotice("Preparing transaction lifecycle…");
     setBusy("register");
     try {
-      const result = await registerAndAssess(selected.choice.provider, selected.account, listingUrl.trim(), nopId.trim(), phaseNotice);
+      const result = await registerAndAssess(selected.choice.provider, selected.account, listingUrl.trim(), nopId.trim(), phaseNotice, setActiveHash);
       await load(result.listingId);
       setNotice(`Finalized and verified. Listing #${result.listingId} was read back from Studionet.`);
     } catch (reason) {
@@ -174,12 +176,15 @@ export default function App() {
     const selected = requireWallet();
     if (!selected) return;
     setError("");
-    setNotice("Refetching both public sources through independent validators.");
+    setActiveHash(null);
+    setNotice("Starting a deep live-evidence recheck. This runs only when you explicitly request it.");
     setBusy("reassess");
     try {
-      await reassessListing(selected.choice.provider, selected.account, bundle.id, phaseNotice);
-      await load(bundle.id);
-      setNotice(`Revision ${bundle.history.length} finalized and verified by readback.`);
+      const result = await reassessListing(selected.choice.provider, selected.account, bundle.id, phaseNotice, setActiveHash);
+      const loaded = await load(bundle.id);
+      setNotice(result.changed
+        ? `Revision ${loaded.current.revision_index} finalized and verified by readback.`
+        : "Finalized with no material evidence change; no duplicate revision was appended.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Reassessment failed.");
       setNotice("");
@@ -247,7 +252,7 @@ export default function App() {
             <div className="panel-heading"><p className="eyebrow">New assessment</p><h2>Freeze a listing claim</h2></div>
             <label>Public product URL<input type="url" value={listingUrl} onChange={(event) => setListingUrl(event.target.value)} placeholder="https://seller.example/product" required /></label>
             <label>USDA NOP operation ID<input inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={nopId} onChange={(event) => setNopId(event.target.value.replace(/\D/g, ""))} placeholder="10 digits" required /></label>
-            <p className="field-note">The official USDA profile URL is derived in the contract. Mirrors cannot be submitted as evidence.</p>
+            <p className="field-note">The official USDA profile URL is derived in the contract. Mirrors cannot be submitted as evidence. After signing, the saved transaction continues through consensus even if you leave this page.</p>
             <button className="button button-primary" type="submit" disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "register" ? "Tracking transaction…" : "Register & assess"}</button>
             <button className="text-button" type="button" onClick={() => { setListingUrl(DEMO_URL); setNopId(DEMO_NOP); }}>Restore verified demo inputs</button>
           </form>
@@ -262,7 +267,7 @@ export default function App() {
           </section>
         </section>
 
-        {(notice || error) && <div className={`notice ${error ? "notice-error" : "notice-info"}`} role={error ? "alert" : "status"}>{error || notice}</div>}
+        {(notice || error) && <div className={`notice ${error ? "notice-error" : "notice-info"}`} role={error ? "alert" : "status"}>{error || notice}{activeHash && <a {...external(`${STUDIONET.explorerUrl}/transactions/${activeHash}`)}>Track transaction ↗</a>}</div>}
 
         {bundle && outcome ? (
           <section className="result-area" id="evidence">
@@ -293,7 +298,7 @@ export default function App() {
             </section>
 
             <section className="history-section" id="history">
-              <div className="section-heading"><div><p className="eyebrow">Append-only trail</p><h2>Assessment history</h2></div><button className="button button-dark" type="button" onClick={reassess} disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "reassess" ? "Tracking transaction…" : "Reassess official revision"}</button></div>
+              <div className="section-heading"><div><p className="eyebrow">Append-only trail</p><h2>Assessment history</h2></div><button className="button button-dark" type="button" onClick={reassess} disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "reassess" ? "Deep recheck running…" : "Run deep evidence recheck"}</button></div>
               <ol className="history-list">{history.map((item) => <li key={item.revision_index}><span className={`history-status verdict-${OUTCOME_COPY[item.outcome].tone}`} /><div><strong>Revision {item.revision_index} · {OUTCOME_COPY[item.outcome].label}</strong><p>USDA revision {item.official_revision || "unavailable"} · {item.scope_name || "scope unresolved"}</p></div><code>{shortHash(item.usda_evidence_fingerprint)}</code></li>)}</ol>
             </section>
           </section>
