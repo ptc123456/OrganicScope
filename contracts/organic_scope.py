@@ -1,6 +1,7 @@
 # { "Depends": "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6" }
 
 from genlayer import *
+from datetime import date
 import hashlib
 import ipaddress
 import json
@@ -46,7 +47,10 @@ def _canonical_date(value) -> str:
         else:
             continue
         if year.isdigit() and month.isdigit() and day.isdigit():
-            return f"{year}-{month}-{day}"
+            try:
+                return date(int(year), int(month), int(day)).isoformat()
+            except ValueError:
+                continue
     return ""
 
 
@@ -206,6 +210,7 @@ def _normalize_assessment(raw: object, listing_url: str, nop_id: str) -> dict:
             "nop_id": nop_id,
             "listing_title": assessment["listing_title"],
             "listing_brand": assessment["listing_brand"],
+            "listing_sku": assessment["listing_sku"].upper(),
             "organic_claim": assessment["organic_claim"],
             "operation_name": assessment["operation_name"],
             "operation_status": assessment["operation_status"],
@@ -215,6 +220,7 @@ def _normalize_assessment(raw: object, listing_url: str, nop_id: str) -> dict:
             "scope_name": assessment["scope_name"],
             "scope_status": assessment["scope_status"],
             "scope_effective_date": assessment["scope_effective_date"],
+            "certifier": assessment["certifier"].upper(),
             "official_revision": assessment["official_revision"],
             "identity_match": assessment["identity_match"],
             "product_mapping": assessment["product_mapping"],

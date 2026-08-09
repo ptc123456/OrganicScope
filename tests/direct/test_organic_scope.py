@@ -156,9 +156,10 @@ def test_validator_accepts_nonconsequential_evidence_wording(direct_vm, direct_d
     register_mocks(
         direct_vm,
         extracted(
+            listing_sku="balt14",
             product_basis="Butter Alternative",
             certified_product_summary="Processed Items: Butter Alternative",
-            certifier="[WFCFO] Where Food Comes From Organic",
+            certifier="organic certifiers, inc.",
             operation_status_effective_date="02/14/2022",
             scope_effective_date="07/15/2022",
             official_revision="Operation Profile updated 06/09/2026",
@@ -168,6 +169,74 @@ def test_validator_accepts_nonconsequential_evidence_wording(direct_vm, direct_d
     )
 
     assert direct_vm.run_validator() is True
+
+
+@pytest.mark.parametrize(
+    ("field", "conflicting_value"),
+    [
+        ("certifier", "[WFCFO] Where Food Comes From Organic"),
+        ("listing_sku", "BALT28"),
+    ],
+)
+def test_validator_rejects_conflicting_evidence_identity(
+    direct_vm, direct_deploy, field, conflicting_value
+):
+    contract = deploy(direct_vm, direct_deploy)
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+    direct_vm.clear_mocks()
+    register_mocks(direct_vm, extracted(**{field: conflicting_value}))
+
+    assert direct_vm.run_validator() is False
+
+
+@pytest.mark.parametrize(
+    ("source_date", "expected"),
+    [
+        ("2024-02-29", "2024-02-29"),
+        ("Profile updated 02/29/2024", "2024-02-29"),
+    ],
+)
+def test_valid_calendar_dates_are_canonicalized(
+    direct_vm, direct_deploy, source_date, expected
+):
+    contract = deploy(
+        direct_vm,
+        direct_deploy,
+        extracted(operation_status_effective_date=source_date),
+    )
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+
+    assessment = json.loads(contract.get_current_assessment(1))
+    assert assessment["operation_status_effective_date"] == expected
+    assert assessment["outcome"] == "SUPPORTED_BY_RECORD"
+
+
+@pytest.mark.parametrize(
+    "invalid_date",
+    [
+        "2022-00-10",
+        "2022-13-10",
+        "2022-01-00",
+        "2022-01-32",
+        "2022-04-31",
+        "2023-02-29",
+        "02/29/2023",
+    ],
+)
+def test_invalid_calendar_dates_fail_closed(
+    direct_vm, direct_deploy, invalid_date
+):
+    contract = deploy(
+        direct_vm,
+        direct_deploy,
+        extracted(operation_status_effective_date=invalid_date),
+    )
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+
+    assessment = json.loads(contract.get_current_assessment(1))
+    assert assessment["operation_status_effective_date"] == ""
+    assert assessment["evidence_complete"] is False
+    assert assessment["outcome"] == "UNRESOLVED"
 
 
 def test_unavailable_source_does_not_write(direct_vm, direct_deploy):
