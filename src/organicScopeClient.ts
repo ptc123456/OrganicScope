@@ -1,7 +1,6 @@
 import { createClient } from "genlayer-js";
 import { studionet } from "genlayer-js/chains";
 import {
-  ExecutionResult,
   TransactionResult as ConsensusResult,
   type Address,
   type Hash,
@@ -126,6 +125,46 @@ export function extractReturnedRevisionIndex(receipt: unknown): number {
   return extractReturnedInteger(receipt, true, "assessment revision");
 }
 
+export function normalizeFinalizedReceipt(receipt: unknown): {
+  consensusSucceeded: boolean | null;
+  executionSucceeded: boolean | null;
+} {
+  if (!receipt || typeof receipt !== "object") {
+    return { consensusSucceeded: null, executionSucceeded: null };
+  }
+  const value = receipt as {
+    resultName?: unknown;
+    result_name?: unknown;
+    consensus_data?: { leader_receipt?: unknown };
+  };
+  const knownConsensus = Object.values(ConsensusResult) as string[];
+  const consensusNames = [...new Set([value.resultName, value.result_name]
+    .filter((item): item is string => typeof item === "string" && knownConsensus.includes(item)))];
+  const consensus = consensusNames.length === 1 ? consensusNames[0] : null;
+  const consensusSucceeded = consensus === ConsensusResult.MAJORITY_AGREE
+    ? true
+    : consensus !== null && knownConsensus.includes(consensus)
+      ? false
+      : null;
+
+  const rawReceipts = value.consensus_data?.leader_receipt;
+  const receipts = Array.isArray(rawReceipts) ? rawReceipts : rawReceipts ? [rawReceipts] : [];
+  const leader = receipts.filter((item) => item && typeof item === "object"
+    && (item as { mode?: unknown }).mode === "leader").at(-1) as {
+      execution_result?: unknown;
+      result?: { status?: unknown };
+    } | undefined;
+  const execution = leader?.execution_result;
+  const returnStatus = leader?.result?.status;
+  const executionSucceeded = execution === "SUCCESS" && returnStatus === "return"
+    ? true
+    : (execution === "SUCCESS" || execution === "ERROR")
+      && ["return", "rollback", "contract_error", "error"].includes(String(returnStatus))
+      ? false
+      : null;
+  return { consensusSucceeded, executionSucceeded };
+}
+
 async function verifyPendingReadback(
   pending: PendingTransaction,
   receipt: unknown,
@@ -171,13 +210,16 @@ async function waitForSuccessfulFinality(hash: `0x${string}`, onPhase?: (phase: 
   const deadline = Date.now() + 30 * 60_000;
   while (true) {
     const receipt = await readClient.getTransaction({ hash: hash as Hash });
-    const status = receipt.statusName ?? (typeof receipt.status === "string" ? receipt.status : "");
+    const runtimeReceipt = receipt as typeof receipt & { status_name?: unknown };
+    const statuses = [...new Set([runtimeReceipt.statusName, runtimeReceipt.status_name, runtimeReceipt.status]
+      .filter((item): item is string => typeof item === "string"))];
+    const status = statuses.length === 1 ? statuses[0] : "";
     if (!status) throw new Error("Transaction returned an unknown status; its journal was retained.");
     if (isFinalizedOrThrowTerminal(status)) {
+      const normalized = normalizeFinalizedReceipt(receipt);
       guardReceiptBeforeReadback({
         finalized: true,
-        consensusSucceeded: receipt.resultName === ConsensusResult.MAJORITY_AGREE,
-        executionSucceeded: receipt.txExecutionResultName === ExecutionResult.FINISHED_WITH_RETURN,
+        ...normalized,
       });
       onPhase?.("finalized");
       return receipt;

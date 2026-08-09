@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { createClient } from "genlayer-js";
+import { studionet } from "genlayer-js/chains";
+import type { Hash } from "genlayer-js/types";
 import {
   extractReturnedListingId,
   extractReturnedRevisionIndex,
   listingMatchesRegistrationIntent,
+  normalizeFinalizedReceipt,
   normalizeFrozenField,
   validateFrozenClaimFields,
   validateAssessmentRecord,
@@ -53,6 +57,62 @@ const appended: Assessment = {
 };
 
 describe("registration return decoding", () => {
+  it("accepts the sanitized real Studionet 1.1.8 receipt shape", () => {
+    const receipt = {
+      statusName: "FINALIZED",
+      result_name: "MAJORITY_AGREE",
+      consensus_data: {
+        leader_receipt: [
+          {
+            mode: "leader",
+            execution_result: "SUCCESS",
+            result: { status: "return", payload: { readable: "1" } },
+          },
+          {
+            mode: "validator",
+            execution_result: "ERROR",
+            result: { status: "contract_error", payload: "idle" },
+          },
+        ],
+      },
+    };
+    expect(normalizeFinalizedReceipt(receipt)).toEqual({
+      consensusSucceeded: true,
+      executionSucceeded: true,
+    });
+    expect(extractReturnedListingId(receipt)).toBe(1);
+  });
+
+  it("fails closed on unknown or incomplete receipt shapes", () => {
+    expect(normalizeFinalizedReceipt({ statusName: "FINALIZED" })).toEqual({
+      consensusSucceeded: null,
+      executionSucceeded: null,
+    });
+    expect(normalizeFinalizedReceipt({
+      result_name: "MAJORITY_AGREE",
+      consensus_data: { leader_receipt: [{ mode: "leader", execution_result: "SUCCESS" }] },
+    })).toEqual({ consensusSucceeded: true, executionSucceeded: null });
+    expect(normalizeFinalizedReceipt({
+      resultName: "MAJORITY_DISAGREE",
+      result_name: "MAJORITY_AGREE",
+    }).consensusSucceeded).toBeNull();
+  });
+
+  it.runIf(import.meta.env.VITE_LIVE_RECEIPT_PROBE === "1")(
+    "normalizes the read-only live Studionet registration receipt",
+    async () => {
+      const receipt = await createClient({ chain: studionet }).getTransaction({
+        hash: "0x145357cb536165d5bd73de99c36ca70c7a94e141df859f0c1ec332a5f84cb7fb" as Hash,
+      });
+      expect(receipt.statusName).toBe("FINALIZED");
+      expect(normalizeFinalizedReceipt(receipt)).toEqual({
+        consensusSucceeded: true,
+        executionSucceeded: true,
+      });
+      expect(extractReturnedListingId(receipt)).toBe(1);
+    },
+  );
+
   it("decodes the exact live readable return envelope", () => {
     expect(extractReturnedListingId({
       consensus_data: {

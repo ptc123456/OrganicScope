@@ -102,13 +102,19 @@ export function isFinalizedOrThrowTerminal(
 }
 
 export function guardReceiptBeforeReadback(
-  receipt: { finalized: boolean; consensusSucceeded: boolean; executionSucceeded: boolean },
+  receipt: { finalized: boolean; consensusSucceeded: boolean | null; executionSucceeded: boolean | null },
   storage: Storage = window.localStorage,
 ): void {
   if (!receipt.finalized) throw new Error("Transaction did not reach FINALIZED.");
+  if (receipt.consensusSucceeded === null) {
+    throw new Error("Transaction receipt shape is unknown; its journal was retained.");
+  }
   if (!receipt.consensusSucceeded) {
     clearPendingTransaction(storage);
     throw new Error("Transaction finalized without validator agreement.");
+  }
+  if (receipt.executionSucceeded === null) {
+    throw new Error("Transaction receipt shape is unknown; its journal was retained.");
   }
   if (!receipt.executionSucceeded) {
     clearPendingTransaction(storage);

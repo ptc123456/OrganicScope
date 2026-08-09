@@ -63,6 +63,20 @@ describe("transaction journal", () => {
     expect(loadPendingTransaction()).toEqual(pending);
   });
 
+  it("retains the hash when finalized receipt interpretation is unknown", () => {
+    savePendingTransaction(pending);
+    expect(() => guardReceiptBeforeReadback({ finalized: true, consensusSucceeded: null, executionSucceeded: null }))
+      .toThrow("receipt shape is unknown");
+    expect(loadPendingTransaction()).toEqual(pending);
+  });
+
+  it("clears a known consensus failure even when execution data is unavailable", () => {
+    savePendingTransaction(pending);
+    expect(() => guardReceiptBeforeReadback({ finalized: true, consensusSucceeded: false, executionSucceeded: null }))
+      .toThrow("validator agreement");
+    expect(loadPendingTransaction()).toBeNull();
+  });
+
   it("clears a terminal failed transaction so it cannot be mistaken for pending", () => {
     savePendingTransaction(pending);
     expect(() => guardReceiptBeforeReadback({ finalized: true, consensusSucceeded: false, executionSucceeded: false })).toThrow("validator agreement");
