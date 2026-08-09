@@ -2,6 +2,7 @@
 
 from genlayer import *
 import hashlib
+import ipaddress
 import json
 
 
@@ -36,40 +37,6 @@ def _is_decimal(value: str) -> bool:
     return bool(value) and all("0" <= char <= "9" for char in value)
 
 
-def _is_private_ipv4(host: str) -> bool:
-    parts = host.split(".")
-    if len(parts) != 4 or not all(_is_decimal(part) for part in parts):
-        return False
-    octets = tuple(int(part) for part in parts)
-    if any(part > 255 for part in octets):
-        return True
-    first, second, third, fourth = octets
-    if first in (0, 10, 127, 224, 255):
-        return True
-    if first == 100 and 64 <= second <= 127:
-        return True
-    if first == 169 and second == 254:
-        return True
-    if first == 172 and 16 <= second <= 31:
-        return True
-    if first == 192 and (second == 168 or (second == 0 and third == 0) or (second == 0 and third == 2)):
-        return True
-    if first == 198 and second in (18, 19, 51):
-        return True
-    if first == 203 and second == 0 and third == 113:
-        return True
-    return first == 192 and second == 0 and third == 0 and fourth in (0, 1)
-
-
-def _is_private_ipv6(host: str) -> bool:
-    compact = host.lower()
-    if "." in compact or any(char not in "0123456789abcdef:" for char in compact):
-        return True
-    if compact in ("::", "::1") or compact.startswith(("fc", "fd", "fe8", "fe9", "fea", "feb", "ff")):
-        return True
-    return compact.startswith("2001:db8")
-
-
 def _public_listing_host(authority: str) -> bool:
     if "@" in authority:
         return False
@@ -81,7 +48,10 @@ def _public_listing_host(authority: str) -> bool:
         suffix = authority[closing + 1 :]
         if suffix and (not suffix.startswith(":") or not _is_decimal(suffix[1:])):
             return False
-        return bool(host) and not _is_private_ipv6(host)
+        try:
+            return ipaddress.ip_address(host).is_global
+        except ValueError:
+            return False
     host = authority
     if ":" in host:
         host, port = host.rsplit(":", 1)
@@ -95,10 +65,11 @@ def _public_listing_host(authority: str) -> bool:
     if lowered.endswith((".localhost", ".local", ".internal", ".home.arpa")):
         return False
     labels = host.split(".")
-    if all(_is_decimal(label) for label in labels):
-        if len(labels) != 4 or any(int(label) > 255 for label in labels):
+    if all(char in "0123456789." for char in host):
+        try:
+            return ipaddress.ip_address(host).is_global
+        except ValueError:
             return False
-        return not _is_private_ipv4(host)
     return all(
         label
         and len(label) <= 63
