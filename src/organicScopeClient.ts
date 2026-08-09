@@ -3,7 +3,6 @@ import { studionet } from "genlayer-js/chains";
 import {
   ExecutionResult,
   TransactionResult as ConsensusResult,
-  TransactionStatus,
   type Address,
   type Hash,
 } from "genlayer-js/types";
@@ -18,7 +17,9 @@ import {
   completePendingReadback,
   didAppendAssessment,
   guardReceiptBeforeReadback,
+  isFinalizedOrThrowTerminal,
   loadPendingTransaction,
+  pendingMatchesRequest,
   savePendingTransaction,
   type PendingTransaction,
 } from "./transactionJournal";
@@ -68,19 +69,25 @@ async function verifyPendingReadback(pending: PendingTransaction): Promise<{ lis
 
 async function waitForSuccessfulFinality(hash: `0x${string}`, onPhase?: (phase: WritePhase) => void): Promise<void> {
   onPhase?.("consensus");
-  const receipt = await readClient.waitForTransactionReceipt({
-    hash: hash as Hash,
-    status: TransactionStatus.FINALIZED,
-    interval: 10_000,
-    retries: 180,
-  });
-  const finalized = receipt.statusName === TransactionStatus.FINALIZED;
-  guardReceiptBeforeReadback({
-    finalized,
-    consensusSucceeded: receipt.resultName === ConsensusResult.MAJORITY_AGREE,
-    executionSucceeded: receipt.txExecutionResultName === ExecutionResult.FINISHED_WITH_RETURN,
-  });
-  onPhase?.("finalized");
+  const deadline = Date.now() + 30 * 60_000;
+  while (true) {
+    const receipt = await readClient.getTransaction({ hash: hash as Hash });
+    const status = receipt.statusName ?? (typeof receipt.status === "string" ? receipt.status : "");
+    if (!status) throw new Error("Transaction returned an unknown status; its journal was retained.");
+    if (isFinalizedOrThrowTerminal(status)) {
+      guardReceiptBeforeReadback({
+        finalized: true,
+        consensusSucceeded: receipt.resultName === ConsensusResult.MAJORITY_AGREE,
+        executionSucceeded: receipt.txExecutionResultName === ExecutionResult.FINISHED_WITH_RETURN,
+      });
+      onPhase?.("finalized");
+      return;
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out waiting for transaction ${hash}; its journal was retained.`);
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, Math.min(10_000, deadline - Date.now())));
+  }
 }
 
 type ReconciledWrite = { pending: PendingTransaction; result: TransactionResult };
@@ -239,8 +246,10 @@ export async function registerAndAssess(
 ): Promise<TransactionResult> {
   const reconciled = await reconcilePendingWrite(onPhase, onSubmitted);
   if (reconciled) {
-    if (reconciled.pending.functionName === "register_and_assess") return reconciled.result;
-    throw new Error(`Recovered ${reconciled.pending.functionName} transaction ${reconciled.pending.hash}; no new write was sent.`);
+    if (pendingMatchesRequest(reconciled.pending, { functionName: "register_and_assess", listingUrl, nopId })) {
+      return reconciled.result;
+    }
+    throw new Error(`Recovered a different transaction ${reconciled.pending.hash}; no new write was sent. Retry this request.`);
   }
   const before = await getTotalListings();
   const hash = await finalizedWrite(
@@ -267,8 +276,10 @@ export async function reassessListing(
 ): Promise<TransactionResult> {
   const reconciled = await reconcilePendingWrite(onPhase, onSubmitted);
   if (reconciled) {
-    if (reconciled.pending.functionName === "reassess") return reconciled.result;
-    throw new Error(`Recovered ${reconciled.pending.functionName} transaction ${reconciled.pending.hash}; no new write was sent.`);
+    if (pendingMatchesRequest(reconciled.pending, { functionName: "reassess", listingId })) {
+      return reconciled.result;
+    }
+    throw new Error(`Recovered a different transaction ${reconciled.pending.hash}; no new write was sent. Retry this request.`);
   }
   const before = await getAssessmentCount(listingId);
   const hash = await finalizedWrite(

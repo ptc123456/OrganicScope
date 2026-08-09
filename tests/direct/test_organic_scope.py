@@ -115,6 +115,7 @@ def test_fail_closed_outcomes(direct_vm, direct_deploy, overrides, expected):
         ("https://example.com/product#claim", NOP_ID),
         ("https://user@example.com/product", NOP_ID),
         ("https://example.com/product", "123"),
+        ("https://example.com/product", "\uff19\uff10\uff19\uff12\uff11\uff13\uff11\uff16\uff10\uff11"),
     ],
 )
 def test_rejects_invalid_inputs(direct_vm, direct_deploy, url, nop_id):
@@ -271,6 +272,25 @@ def test_validator_rejects_conflicting_evidence_identity(
     contract.register_and_assess(LISTING_URL, NOP_ID)
     direct_vm.clear_mocks()
     register_mocks(direct_vm, extracted(**{field: conflicting_value}))
+    assert direct_vm.run_validator() is False
+
+
+@pytest.mark.parametrize(
+    ("field", "leader_value", "validator_value"),
+    [
+        ("organic_claim", "x" * 240 + "100% organic", "x" * 240 + "100 organic"),
+        ("organic_claim", "100% organic", "100 organic"),
+        ("listing_sku", "AB-12", "AB12"),
+    ],
+)
+def test_validator_rejects_identity_projection_collisions(
+    direct_vm, direct_deploy, field, leader_value, validator_value
+):
+    contract = deploy(direct_vm, direct_deploy, extracted(**{field: leader_value}))
+    contract.register_and_assess(LISTING_URL, NOP_ID)
+    direct_vm.clear_mocks()
+    register_mocks(direct_vm, extracted(**{field: validator_value}))
+
     assert direct_vm.run_validator() is False
 
 

@@ -32,8 +32,8 @@ def _fingerprint(fields: dict[str, str]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _identity_key(value) -> str:
-    return "".join(char.lower() for char in _clean(value, 240) if char.isalnum())
+def _consensus_text(value, limit: int) -> str:
+    return " ".join(_clean(value, limit).lower().split())
 
 
 def _canonical_date(value) -> str:
@@ -284,12 +284,12 @@ def _consensus_projection(assessment: dict) -> dict:
         "evidence_complete": assessment.get("evidence_complete") is True,
         "decision_fingerprint": assessment.get("decision_fingerprint", ""),
         "consensus_fingerprint": assessment.get("consensus_fingerprint", ""),
-        "listing_title": _identity_key(assessment.get("listing_title", "")),
-        "listing_brand": _identity_key(assessment.get("listing_brand", "")),
-        "listing_sku": _identity_key(assessment.get("listing_sku", "")),
-        "organic_claim": _identity_key(assessment.get("organic_claim", "")),
-        "operation_name": _identity_key(assessment.get("operation_name", "")),
-        "certifier": _identity_key(assessment.get("certifier", "")),
+        "listing_title": _consensus_text(assessment.get("listing_title", ""), 240),
+        "listing_brand": _consensus_text(assessment.get("listing_brand", ""), 160),
+        "listing_sku": _consensus_text(assessment.get("listing_sku", ""), 120),
+        "organic_claim": _consensus_text(assessment.get("organic_claim", ""), 600),
+        "operation_name": _consensus_text(assessment.get("operation_name", ""), 240),
+        "certifier": _consensus_text(assessment.get("certifier", ""), 240),
     }
 
 
@@ -397,7 +397,7 @@ class OrganicScope(gl.Contract):
         authority = listing_url[8:].split("/", 1)[0].split("?", 1)[0]
         if not _public_listing_host(authority):
             raise gl.vm.UserError("Listing hostname must be a public host")
-        if len(nop_id) != 10 or not nop_id.isdigit():
+        if len(nop_id) != 10 or not all("0" <= char <= "9" for char in nop_id):
             raise gl.vm.UserError("NOP ID must contain exactly ten digits")
 
     def _assess(

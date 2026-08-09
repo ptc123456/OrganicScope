@@ -17,13 +17,18 @@ function isPendingTransaction(value: unknown): value is PendingTransaction {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<PendingTransaction>;
   const expected = item.expected;
-  return /^0x[0-9a-f]+$/i.test(item.hash ?? "")
+  const baseValid = /^0x[0-9a-f]+$/i.test(item.hash ?? "")
     && (item.functionName === "register_and_assess" || item.functionName === "reassess")
     && /^0x[0-9a-f]{40}$/i.test(item.account ?? "")
     && typeof item.startedAt === "string"
     && Boolean(expected)
     && Number.isSafeInteger(expected?.before)
     && (expected?.before ?? -1) >= 0;
+  if (!baseValid || !expected) return false;
+  if (item.functionName === "reassess") {
+    return Number.isSafeInteger(expected.listingId) && (expected.listingId ?? 0) >= 1;
+  }
+  return typeof expected.listingUrl === "string" && typeof expected.nopId === "string";
 }
 
 export function loadPendingTransaction(storage: Storage = window.localStorage): PendingTransaction | null {
@@ -44,6 +49,34 @@ export function savePendingTransaction(value: PendingTransaction, storage: Stora
 
 export function clearPendingTransaction(storage: Storage = window.localStorage): void {
   storage.removeItem(PENDING_TRANSACTION_KEY);
+}
+
+export function pendingMatchesRequest(
+  pending: PendingTransaction,
+  request: Pick<PendingTransaction, "functionName"> & {
+    listingId?: number;
+    listingUrl?: string;
+    nopId?: string;
+  },
+): boolean {
+  if (pending.functionName !== request.functionName) return false;
+  if (request.functionName === "reassess") {
+    return pending.expected.listingId === request.listingId;
+  }
+  return pending.expected.listingUrl === request.listingUrl
+    && pending.expected.nopId === request.nopId;
+}
+
+export function isFinalizedOrThrowTerminal(
+  status: string,
+  storage: Storage = window.localStorage,
+): boolean {
+  if (status === "FINALIZED") return true;
+  if (["CANCELED", "UNDETERMINED", "LEADER_TIMEOUT", "VALIDATORS_TIMEOUT"].includes(status)) {
+    clearPendingTransaction(storage);
+    throw new Error(`Transaction ended with terminal status ${status}.`);
+  }
+  return false;
 }
 
 export function guardReceiptBeforeReadback(

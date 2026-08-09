@@ -3,8 +3,10 @@ import {
   completePendingReadback,
   didAppendAssessment,
   guardReceiptBeforeReadback,
+  isFinalizedOrThrowTerminal,
   loadPendingTransaction,
   PENDING_TRANSACTION_KEY,
+  pendingMatchesRequest,
   savePendingTransaction,
   type PendingTransaction,
 } from "./transactionJournal";
@@ -27,6 +29,13 @@ describe("transaction journal", () => {
 
   it("blocks a new write when persisted state is malformed", () => {
     window.localStorage.setItem(PENDING_TRANSACTION_KEY, "not-json");
+    expect(() => loadPendingTransaction()).toThrow("journal is malformed");
+
+    window.localStorage.setItem(PENDING_TRANSACTION_KEY, JSON.stringify({
+      ...pending,
+      functionName: "reassess",
+      expected: { before: 1 },
+    }));
     expect(() => loadPendingTransaction()).toThrow("journal is malformed");
   });
 
@@ -74,5 +83,40 @@ describe("transaction journal", () => {
 
   it("rejects ambiguous reassessment counts", () => {
     expect(() => didAppendAssessment(1, 3)).toThrow("append-or-noop");
+  });
+
+  it("binds recovered registration to the exact URL and NOP ID", () => {
+    expect(pendingMatchesRequest(pending, {
+      functionName: "register_and_assess",
+      listingUrl: "https://example.com/product",
+      nopId: "9092131601",
+    })).toBe(true);
+    expect(pendingMatchesRequest(pending, {
+      functionName: "register_and_assess",
+      listingUrl: "https://example.com/other",
+      nopId: "9092131601",
+    })).toBe(false);
+  });
+
+  it("does not reuse a recovered reassessment for another listing", () => {
+    const reassessment = {
+      ...pending,
+      functionName: "reassess" as const,
+      expected: { before: 1, listingId: 7 },
+    };
+    expect(pendingMatchesRequest(reassessment, { functionName: "reassess", listingId: 7 })).toBe(true);
+    expect(pendingMatchesRequest(reassessment, { functionName: "reassess", listingId: 8 })).toBe(false);
+  });
+
+  it("clears a canceled transaction instead of polling forever", () => {
+    savePendingTransaction(pending);
+    expect(() => isFinalizedOrThrowTerminal("CANCELED")).toThrow("terminal status CANCELED");
+    expect(loadPendingTransaction()).toBeNull();
+  });
+
+  it("retains unresolved transaction statuses", () => {
+    savePendingTransaction(pending);
+    expect(isFinalizedOrThrowTerminal("COMMITTING")).toBe(false);
+    expect(loadPendingTransaction()).toEqual(pending);
   });
 });
