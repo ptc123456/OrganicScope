@@ -2,12 +2,12 @@
 
 ## PRE_DEPLOY revision
 
-- Deployable source commit: `1e25b22fe655e528ff0e421d29ccf8d7df9a830c`
-- Reviewed code commit: `d4f3ab3543b4b6d1dfa1af7104285839976f4b16`
-- Hash input: UTF-8 bytes emitted by `git show 1e25b22fe655e528ff0e421d29ccf8d7df9a830c:contracts/organic_scope.py`
-- SHA-256: `df5be1c7ebafce19fdf1eb8cb39203dd7ac6705ebfc83fc6cbb81d017fa904ee`
+- Deployable source commit: `c8c96dcf5faf8d0a616fd7a735e31e1b72c241fc`
+- Reviewed code commit: `c8c96dcf5faf8d0a616fd7a735e31e1b72c241fc`
+- Hash input: UTF-8 bytes emitted by `git show c8c96dcf5faf8d0a616fd7a735e31e1b72c241fc:contracts/organic_scope.py`
+- SHA-256: `e3aa466c6cd9ebf2e8222ef7138d87d487acd1575035e75723846ddde83ccc30`
 - Private approved specification: `SPECIFICATION.md`
-- Specification SHA-256: `aa2d91235fadae9ddab5ef2321be2b06f20b9981fe2c8e46d1a207eba392a597`
+- Specification SHA-256: `d60d47ee778d0a7770acad67a3fa1226205de4ab92d5eaa35172d24efd3c72d7`
 - Network: Studionet, chain ID `61999`
 - Deployment classification: `INTENTIONALLY_FROZEN`; upgrader: none
 - Selected self-deployment wallet: `0x277bf20771129ae224042d23b0311c1ac5a9ac1b`
@@ -16,7 +16,7 @@ The user confirmed on 2026-08-09 that the frozen decision is understood, defects
 
 ## Reproducible checks
 
-- `PYTHONUTF8=1 .venv-wsl/bin/gltest tests/direct/ -q` → 25 passed.
+- `PYTHONUTF8=1 .venv-wsl/bin/gltest tests/direct/ -q` → 26 passed.
 - `PYTHONUTF8=1 .venv-wsl/bin/genvm-lint check contracts/organic_scope.py --json` → lint passed 3; validation passed; 8 methods, 6 views, 2 writes, no constructor arguments; informational I200 only.
 - `npm test -- --run` → 3 files and 12 tests passed.
 - `npm run build` → TypeScript and Vite build passed; non-blocking SDK chunk-size warning only.
@@ -34,3 +34,12 @@ The user confirmed on 2026-08-09 that the frozen decision is understood, defects
 | Public URL boundary | `contracts/organic_scope.py` uses the standard `ipaddress` parser and rejects non-global IPv4/IPv6 literals, reserved local hostnames, credentials, malformed ports, and invalid hostname syntax; direct tests cover the rejection matrix. |
 
 Contract address, deployment transaction, Explorer transaction, live readback, and live web evidence remain intentionally empty until POST_DEPLOY_TEST.
+
+## Superseded live diagnostic
+
+- Diagnostic contract: `0x137135f0eCB08b01eBa583501A52658166988121`
+- Deployment transaction: `0x5357adeadc86d2bc1cce165b922a3fc5190699b9b33ee152370a1d436553c8ce` — `FINALIZED`, `MAJORITY_AGREE`, validator execution `SUCCESS`, source parity verified.
+- Assessment transaction: `0x86c7c7e3f13dc21d5841518a0dcb9858970ad7c8cbb80c4b667e124821f31d37` — `UNDETERMINED`, `MAJORITY_DISAGREE` after four rounds.
+- Readback after failure: `get_total_listings()` returned `0`; no state was written.
+
+The diagnostic showed that leaders consistently extracted the official USDA evidence but produced materially equivalent summaries with different breadth and wording. One round also treated the documented physical-item limitation as missing evidence. The corrected revision canonicalizes dates, clarifies that physical provenance is outside the decision, retains full evidence hashes for audit, and compares the outcome plus a fingerprint of normalized stable consequential fields. The superseded address must not be configured in the frontend or presented as the current release.
