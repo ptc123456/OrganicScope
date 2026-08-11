@@ -40,11 +40,14 @@ const assessment: Assessment = {
   official_revision: "2026-06-09",
   identity_match: "MATCH",
   product_mapping: "MATCH",
+  publisher_binding: "CLAIMED_SELLER",
   history_relation: "INITIAL",
   explanation: "Supported by both public sources.",
   evidence_complete: true,
-  decision_fingerprint: "d97d0c1b1a59f2ddbcdedb78a14d63323a05f12178b22a2859125714ee6fed8e",
-  consensus_fingerprint: "d631c2a91e154b9fc14388a7dc1e92038a481f490ccd38fb449a2c7cb166119a",
+  assessed_at: 1786406400,
+  expires_at: 1787011200,
+  decision_fingerprint: "de08459add389de0c5136316c87d56724f2ee9ea3c54a929754b1a4310186d30",
+  consensus_fingerprint: "ecfc1ad55ecae67ae0767d638147bf2d60dd6f667831746a8254f601247b6d82",
 };
 
 const appended: Assessment = {
@@ -52,8 +55,19 @@ const appended: Assessment = {
   revision_index: 1,
   official_revision: "2026-08-09",
   history_relation: "MATERIAL_CHANGE",
-  decision_fingerprint: "063fc77d32537ba87d515a540f953caaeae5564fd98ae080d9758b2e168b1f01",
-  consensus_fingerprint: "5bb026d1f10826a5bd635094ca8a144dba8ed7f132f56f8c35c286dfeb2f1893",
+  assessed_at: 1786492800,
+  expires_at: 1787097600,
+  decision_fingerprint: "9519fe676fe132f08a3e6253d6c9e59629c3fe5241d6fe25b1dbf125de49b214",
+  consensus_fingerprint: "2680d8cb6968783cbbad0a6ff41d8b60f097c4b640c51b2fd475cbbbacb9244d",
+};
+
+const renewed: Assessment = {
+  ...assessment,
+  revision_index: 1,
+  history_relation: "UNCHANGED",
+  assessed_at: 1786492800,
+  expires_at: 1787097600,
+  consensus_fingerprint: "c2e8fa14a5a341911f9af7fe2d31701f2f30e409f118da670ea7095631635a85",
 };
 
 describe("registration return decoding", () => {
@@ -175,7 +189,7 @@ describe("registration return decoding", () => {
     expect(() => extractReturnedListingId(receipt)).toThrow("valid listing ID");
   });
 
-  it("decodes no-op and appended reassessment revision indices", () => {
+  it("decodes initial and appended reassessment revision indices", () => {
     const receipt = (readable: string) => ({
       consensus_data: {
         leader_receipt: [{
@@ -235,6 +249,12 @@ describe("authoritative readback validation", () => {
       .rejects.toThrow("outcome conflicts");
     await expect(validateAssessmentRecord({ ...assessment, decision_fingerprint: "0".repeat(64) }, 1, 0))
       .rejects.toThrow("invalid decision or consensus fingerprint");
+    await expect(validateAssessmentRecord({ ...assessment, publisher_binding: "MISMATCH" }, 1, 0))
+      .rejects.toThrow("outcome conflicts");
+    await expect(validateAssessmentRecord({ ...assessment, expires_at: assessment.expires_at + 1 }, 1, 0))
+      .rejects.toThrow("timestamp or expiry");
+    await expect(validateAssessmentRecord({ ...assessment, publisher_binding: "AMBIGUOUS" }, 1, 0))
+      .rejects.toThrow("completeness conflicts");
   });
 
   it("rejects cross-linked IDs, empty history, and eligibility conflicts", () => {
@@ -242,15 +262,20 @@ describe("authoritative readback validation", () => {
       .toThrow("cross-linked");
     expect(() => validateListingBundleRecords(1, listing, [], false))
       .toThrow("empty history");
-    expect(() => validateListingBundleRecords(1, listing, [assessment], false))
+    expect(() => validateListingBundleRecords(1, listing, [{ ...assessment, outcome: "OPERATION_IDENTITY_MISMATCH", publisher_binding: "MISMATCH" }], true))
       .toThrow("eligibility conflicts");
   });
 
-  it("accepts exact no-op state and one valid appended revision", async () => {
+  it("accepts timestamp renewal and one material appended revision", async () => {
     const first = await validateAssessmentRecord(assessment, 1, 0);
+    const renewal = await validateAssessmentRecord(renewed, 1, 1);
     const second = await validateAssessmentRecord(appended, 1, 1);
-    expect(validateListingBundleRecords(1, listing, [first], true).history).toHaveLength(1);
+    expect(validateListingBundleRecords(1, listing, [first, renewal], true).history).toHaveLength(2);
     expect(validateListingBundleRecords(1, listing, [first, second], true).current.revision_index).toBe(1);
+  });
+
+  it("accepts fail-closed eligibility after a supported assessment expires", () => {
+    expect(validateListingBundleRecords(1, listing, [assessment], false).eligible).toBe(false);
   });
 });
 

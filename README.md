@@ -4,17 +4,16 @@ OrganicScope is a GenLayer dapp that checks whether an exact public organic prod
 
 It evaluates the relationship between two public records. It does not issue an organic certificate, inspect physical goods, or prove supply-chain custody.
 
+**Status:** steward-request remediation candidate. The replacement Studionet contract and updated live app will be published only after fresh exact-revision review and deployment. The previous frozen deployment does not implement the timestamp, expiry, or publisher-binding rules described below.
+
 ## Verified links
 
-- Live app: [organic-scope.vercel.app](https://organic-scope.vercel.app)
-- Studionet contract: [`0x7F6cfDA234C50a96825b80ac886623124C309189`](https://explorer-studio.genlayer.com/address/0x7F6cfDA234C50a96825b80ac886623124C309189)
-- [Deployment transaction](https://explorer-studio.genlayer.com/tx/0x41b1e7128586c9234c49e681a632bfd28831d801d1567c34a6c56e1613df424f)
-- [Supported registration transaction](https://explorer-studio.genlayer.com/tx/0x145357cb536165d5bd73de99c36ca70c7a94e141df859f0c1ec332a5f84cb7fb)
-- [Unchanged reassessment transaction](https://explorer-studio.genlayer.com/tx/0xd18b1d87904167dcdada35c7e702dada58e1f52c3d5e2b4b214e0308483c8621)
+- Replacement Studionet contract: pending fresh PRE_DEPLOY approval and user-authorized deployment
+- Updated live app: pending replacement-contract integration and final review
 
 ## Trust problem
 
-A seller may cite a certificate belonging to another operation, an inactive operation, or a scope that does not cover the advertised product. A marketplace or challenger can also select the wrong record or apply opaque matching rules. None of those parties can submit the verdict directly.
+A seller may cite a certificate belonging to another operation, an inactive operation, or a scope that does not cover the advertised product. An unrelated marketplace, retailer, mirror, or affiliate may also publish a page repeating the claim. A marketplace or challenger can select the wrong record or apply opaque matching rules. None of those parties can submit the verdict directly.
 
 OrganicScope freezes the listing URL, operation ID, seller, product, optional SKU, and exact claim before validators evaluate the public evidence.
 
@@ -22,15 +21,16 @@ OrganicScope freezes the listing URL, operation ID, seller, product, optional SK
 
 Operation identifiers, statuses, and dates are deterministic. The necessary nondeterministic judgment is whether differently worded listing content, operation identity, certified scope, and product descriptions materially support the frozen claim.
 
-Each validator independently renders the product page and the contract-derived USDA profile, extracts the consequential fields, and compares semantic identity and product scope. Consensus controls an on-chain assessment and marketplace-eligibility signal. Missing, conflicting, or incomplete evidence fails closed.
+Each validator independently renders the product page and the contract-derived USDA profile, extracts the consequential fields, and compares semantic identity, publisher ownership, and product scope. `SUPPORTED_BY_RECORD` requires the listing publisher to match either the frozen claimed seller or the certified operation. Consensus controls a timestamped on-chain assessment and marketplace-eligibility signal. Missing, conflicting, incomplete, or expired evidence fails closed.
 
 ## How it works
 
 1. A seller or marketplace enters the public listing, ten-digit NOP ID, seller, product, optional SKU, and exact organic claim.
 2. A user explicitly chooses a wallet provider and submits `register_and_assess`.
 3. Validators independently retrieve both public sources and agree on the consequential assessment fields.
-4. After `FINALIZED`, successful execution, and authoritative readback, the UI displays the stored outcome and eligibility.
-5. Anyone can call `reassess(listing_id)`. Unchanged evidence is a state-preserving no-op; a material or unresolved change appends a revision.
+4. The contract stores `assessed_at` and a deterministic expiry. Complete evidence is valid for seven days; incomplete evidence or a handled source outage expires immediately.
+5. After `FINALIZED`, successful execution, and authoritative readback, the UI displays the stored outcome, publisher binding, timestamps, and eligibility.
+6. Anyone can call `reassess(listing_id)`. Every completed recheck appends an auditable timestamped revision, including unchanged evidence.
 
 ## Architecture
 
@@ -57,7 +57,9 @@ Public views:
 
 Possible outcomes are `SUPPORTED_BY_RECORD`, `OPERATION_IDENTITY_MISMATCH`, `STATUS_INVALID`, `SCOPE_OR_PRODUCT_MISMATCH`, `PRODUCT_MAPPING_AMBIGUOUS`, and `UNRESOLVED`. Eligibility is true only for the current `SUPPORTED_BY_RECORD` assessment.
 
-Consensus binds the frozen-claim fingerprint, status and dates, certified scope, official revision, identity relation, product mapping, evidence completeness, outcome, and deterministic decision/history fingerprints. Free-form explanation cannot alter the marketplace consequence.
+Consensus binds the frozen-claim fingerprint, status and dates, certified scope, official revision, identity relation, publisher binding, product mapping, evidence completeness, outcome, and deterministic decision/history fingerprints. Free-form explanation cannot alter the marketplace consequence.
+
+Each stored assessment includes Unix `assessed_at` and `expires_at`. The eligibility view uses GenLayer's deterministic transaction timestamp and returns true only before expiry for a complete `SUPPORTED_BY_RECORD` assessment whose `publisher_binding` is `CLAIMED_SELLER` or `CERTIFIED_OPERATION`. At the exact expiry boundary it returns false.
 
 ## Transaction lifecycle
 
@@ -80,7 +82,7 @@ npm install
 npm run dev
 ```
 
-`.env.example` contains the verified Studionet contract address. Wallet connection always opens a provider selector; the app never silently chooses the first injected provider.
+`.env.example` intentionally leaves the address empty until the reviewed replacement deployment exists. Wallet connection always opens a provider selector; the app never silently chooses the first injected provider.
 
 ## Tests and verification
 
@@ -90,21 +92,16 @@ npm run build
 npm ls --all
 ```
 
-Current frontend result: 4 files, 62 tests passed, with one opt-in read-only live probe skipped. Run that probe with:
+Current candidate frontend result: 4 files, 64 tests passed, with one historical opt-in read-only live probe skipped. The probe still targets the superseded release and is not candidate approval evidence.
 
-```powershell
-$env:VITE_LIVE_RECEIPT_PROBE='1'
-npm test -- --run src/organicScopeClient.test.ts
-```
-
-The live probe performs no write and currently passes 36 tests. Contract verification uses:
+Contract verification uses:
 
 ```powershell
 wsl.exe -e bash -lc "cd /mnt/e/Genlayer-Projects/OrganicScope && .venv-wsl/bin/python -m pytest tests/direct -q --cache-clear"
 wsl.exe -e bash -lc "cd /mnt/e/Genlayer-Projects/OrganicScope && .venv-wsl/bin/genvm-lint check contracts/organic_scope.py"
 ```
 
-Current contract result: 94 Direct Mode tests passed; lint and validation passed with 8 methods, 6 views, 2 writes, and zero constructor arguments. See [verification evidence](docs/VERIFICATION.md).
+Current candidate contract result: 103 Direct Mode tests passed; lint and validation passed with 8 methods, 6 views, 2 writes, and zero constructor arguments. See [verification evidence](docs/VERIFICATION.md).
 
 ## Deployment
 
@@ -112,10 +109,10 @@ Current contract result: 94 Direct Mode tests passed; lint and validation passed
 - Chain ID: `61999`
 - RPC: `https://studio.genlayer.com/api`
 - Explorer: `https://explorer-studio.genlayer.com`
-- Classification: intentionally frozen; no upgrader
-- Contract source SHA-256: `2d8edfaf0a3b6aa9954e4d215af215b1c7df5817aad01341a9bcca8403156c91`
+- Candidate classification: intentionally frozen; no upgrader, pending fresh user confirmation before deployment
+- Replacement address and deployed-source parity: pending PRE_DEPLOY approval and deployment
 
-Decoded `gen_getContractCode` bytes reproduce the source hash above. The final manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).
+The candidate manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).
 
 ## Security and trust boundaries
 
@@ -123,12 +120,15 @@ Decoded `gen_getContractCode` bytes reproduce the source hash above. The final m
 - Public listing URLs reject credentials, fragments, private and loopback IPs, legacy numeric aliases, malformed ports, and Unicode-normalized numeric aliases.
 - Frozen fields use identical Unicode whitespace normalization and code-point limits in contract and frontend.
 - Model-produced consequential fields are bounded and never truncated into agreement.
+- A consensus-bound publisher relation prevents third-party pages from producing a supported signal merely by repeating the claim.
+- Complete assessments expire after seven days; incomplete or outage assessments expire immediately, and eligibility fails closed at expiry.
 - Wallet providers are explicitly selected and account/network changes are handled.
 - No secret, private key, wallet export, backend credential, or placeholder contract address belongs in the repository.
 
 ## Known limitations
 
 - A certification record does not prove that a physical item in a buyer's possession came from the certified operation.
-- Public pages may change, become inaccessible, or omit necessary scope details; those cases cannot become `SUPPORTED_BY_RECORD`.
-- Studionet consensus and finality for the verified live writes took roughly 86 seconds internally and about 93–94 seconds at the external polling boundary. The UI is asynchronous and exposes the Explorer transaction immediately.
+- Public pages may change, become inaccessible, or omit necessary scope or publisher-identity details; those cases cannot become `SUPPORTED_BY_RECORD`.
+- An outage that prevents validators from agreeing on an `UNRESOLVED` revision may leave the prior assessment stored, but it cannot remain eligible beyond its fixed seven-day expiry.
+- Replacement Studionet consensus latency is not claimed before POST_DEPLOY_TEST.
 - The contract is intentionally frozen. A defect requires a new deployment, updated frontend configuration, source-parity proof, live tests, and fresh review.

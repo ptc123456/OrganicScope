@@ -33,6 +33,10 @@ function shortHash(value: string) {
   return value ? `${value.slice(0, 10)}…${value.slice(-8)}` : "Not available";
 }
 
+function formatTimestamp(value: number) {
+  return new Date(value * 1000).toLocaleString(undefined, { timeZoneName: "short" });
+}
+
 function external(url: string) {
   return { href: url, target: "_blank", rel: "noreferrer" } as const;
 }
@@ -206,11 +210,9 @@ export default function App() {
     setNotice("Starting a deep live-evidence recheck. This runs only when you explicitly request it.");
     setBusy("reassess");
     try {
-      const result = await reassessListing(selected.choice.provider, selected.account, bundle.id, phaseNotice, setActiveHash);
+      await reassessListing(selected.choice.provider, selected.account, bundle.id, phaseNotice, setActiveHash);
       const loaded = await load(bundle.id);
-      setNotice(result.changed
-        ? `Revision ${loaded.current.revision_index} finalized and verified by readback.`
-        : "Finalized with no material evidence change; no duplicate revision was appended.");
+      setNotice(`Revision ${loaded.current.revision_index} finalized, timestamped, and verified by readback.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Reassessment failed.");
       setNotice("");
@@ -282,7 +284,7 @@ export default function App() {
             <label>Exact product name<input value={productName} onChange={(event) => setProductName(event.target.value)} required /></label>
             <label>SKU or variant <span>(optional)</span><input value={skuVariant} onChange={(event) => setSkuVariant(event.target.value)} /></label>
             <label>Exact public organic claim<textarea value={organicClaim} onChange={(event) => setOrganicClaim(event.target.value)} required /></label>
-            <p className="field-note">These caller-declared fields are frozen on-chain but remain untrusted until validators confirm them against the listing and the contract-derived USDA profile. After signing, the saved transaction continues through consensus even if you leave.</p>
+            <p className="field-note">These caller-declared fields are frozen on-chain but remain untrusted until validators confirm them against the listing and the contract-derived USDA profile. A supported result also requires the listing publisher to match the claimed seller or certified operation. After signing, the saved transaction continues through consensus even if you leave.</p>
             <button className="button button-primary" type="submit" disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "register" ? "Tracking transaction…" : "Register & assess"}</button>
             <button className="text-button" type="button" onClick={() => { setListingUrl(DEMO_URL); setNopId(DEMO_NOP); setSellerName(DEMO_SELLER); setProductName(DEMO_PRODUCT); setSkuVariant(DEMO_SKU); setOrganicClaim(DEMO_CLAIM); }}>Restore verified demo inputs</button>
           </form>
@@ -302,7 +304,7 @@ export default function App() {
         {bundle && outcome ? (
           <section className="result-area" id="evidence">
             <div className={`verdict verdict-${outcome.tone}`}>
-              <div><p className="eyebrow">Current on-chain outcome · Revision {bundle.current.revision_index}</p><h2>{outcome.label}</h2><p>{outcome.detail}</p></div>
+              <div><p className="eyebrow">Current on-chain outcome · Revision {bundle.current.revision_index}</p><h2>{outcome.label}</h2><p>{bundle.current.outcome === "SUPPORTED_BY_RECORD" && !bundle.eligible ? "The prior assessment has expired. Run a fresh evidence recheck before relying on it." : outcome.detail}</p></div>
               <div className="eligibility"><span>Marketplace eligibility</span><strong>{bundle.eligible ? "TRUE" : "FALSE"}</strong></div>
             </div>
 
@@ -310,7 +312,7 @@ export default function App() {
               <article className="evidence-card listing-evidence">
                 <div className="evidence-label"><span>Frozen caller claim</span><a {...external(bundle.listing.listing_url)}>Open listing ↗</a></div>
                 <h3>{bundle.listing.product_name}</h3>
-                <dl><div><dt>Seller / brand</dt><dd>{bundle.listing.seller_name}</dd></div><div><dt>SKU / variant</dt><dd>{bundle.listing.sku_variant || "Not supplied"}</dd></div><div><dt>Organic claim</dt><dd>{bundle.listing.organic_claim}</dd></div><div><dt>Validation status</dt><dd>{bundle.current.identity_match || "UNRESOLVED"}</dd></div></dl>
+                <dl><div><dt>Seller / brand</dt><dd>{bundle.listing.seller_name}</dd></div><div><dt>SKU / variant</dt><dd>{bundle.listing.sku_variant || "Not supplied"}</dd></div><div><dt>Organic claim</dt><dd>{bundle.listing.organic_claim}</dd></div><div><dt>Validation status</dt><dd>{bundle.current.identity_match || "UNRESOLVED"}</dd></div><div><dt>Publisher binding</dt><dd>{bundle.current.publisher_binding || "UNRESOLVED"}</dd></div></dl>
                 <p className="fingerprint"><span>Claim hash</span><code title={bundle.listing.claim_fingerprint}>{shortHash(bundle.listing.claim_fingerprint)}</code></p>
               </article>
               <div className="evidence-rail" aria-hidden="true"><span>{bundle.current.product_mapping}</span></div>
@@ -324,12 +326,12 @@ export default function App() {
 
             <section className="reasoning-panel panel">
               <div><p className="eyebrow">Consensus decision</p><h2>Why this signal was written</h2></div>
-              <div className="reasoning-copy"><p>{bundle.current.explanation || "No supporting narrative was available."}</p><dl><div><dt>Frozen claim + operation identity</dt><dd>{bundle.current.identity_match || "UNRESOLVED"}</dd></div><div><dt>Product-to-scope mapping</dt><dd>{bundle.current.product_mapping || "UNRESOLVED"}</dd></div><div><dt>History relation</dt><dd>{bundle.current.history_relation}</dd></div><div><dt>Evidence complete</dt><dd>{bundle.current.evidence_complete ? "YES" : "NO"}</dd></div></dl></div>
+              <div className="reasoning-copy"><p>{bundle.current.explanation || "No supporting narrative was available."}</p><dl><div><dt>Frozen claim + operation identity</dt><dd>{bundle.current.identity_match || "UNRESOLVED"}</dd></div><div><dt>Listing publisher binding</dt><dd>{bundle.current.publisher_binding || "UNRESOLVED"}</dd></div><div><dt>Product-to-scope mapping</dt><dd>{bundle.current.product_mapping || "UNRESOLVED"}</dd></div><div><dt>Assessed at</dt><dd>{formatTimestamp(bundle.current.assessed_at)}</dd></div><div><dt>Expires at</dt><dd>{formatTimestamp(bundle.current.expires_at)}</dd></div><div><dt>History relation</dt><dd>{bundle.current.history_relation}</dd></div><div><dt>Evidence complete</dt><dd>{bundle.current.evidence_complete ? "YES" : "NO"}</dd></div></dl></div>
             </section>
 
             <section className="history-section" id="history">
               <div className="section-heading"><div><p className="eyebrow">Append-only trail</p><h2>Assessment history</h2></div><button className="button button-dark" type="button" onClick={reassess} disabled={busy !== "" || !deploymentReady || !walletReady}>{busy === "reassess" ? "Deep recheck running…" : "Run deep evidence recheck"}</button></div>
-              <ol className="history-list">{history.map((item) => <li key={item.revision_index}><span className={`history-status verdict-${OUTCOME_COPY[item.outcome].tone}`} /><div><strong>Revision {item.revision_index} · {OUTCOME_COPY[item.outcome].label}</strong><p>USDA revision {item.official_revision || "unavailable"} · {item.scope_name || "scope unresolved"}</p></div><code>{shortHash(item.decision_fingerprint)}</code></li>)}</ol>
+              <ol className="history-list">{history.map((item) => <li key={item.revision_index}><span className={`history-status verdict-${OUTCOME_COPY[item.outcome].tone}`} /><div><strong>Revision {item.revision_index} · {OUTCOME_COPY[item.outcome].label}</strong><p>Assessed {formatTimestamp(item.assessed_at)} · expires {formatTimestamp(item.expires_at)}</p></div><code>{shortHash(item.decision_fingerprint)}</code></li>)}</ol>
             </section>
           </section>
         ) : (

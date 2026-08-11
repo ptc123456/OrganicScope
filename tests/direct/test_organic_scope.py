@@ -1,5 +1,6 @@
 import hashlib
 import json
+from datetime import datetime, timezone
 
 import pytest
 
@@ -23,6 +24,7 @@ def extracted(**overrides):
         "official_revision": "2026-06-09",
         "identity_match": "MATCH",
         "product_mapping": "MATCH",
+        "publisher_binding": "CLAIMED_SELLER",
         "explanation": "The frozen claim is supported by the two public sources.",
         "evidence_complete": True,
     }
@@ -85,7 +87,10 @@ def test_supported_registration_and_reads(direct_vm, direct_deploy):
     assert listing["organic_claim"] == ORGANIC_CLAIM
     assert listing["claim_fingerprint"] == assessment["claim_fingerprint"]
     assert assessment["outcome"] == "SUPPORTED_BY_RECORD"
+    assert assessment["publisher_binding"] == "CLAIMED_SELLER"
     assert assessment["history_relation"] == "INITIAL"
+    assert assessment["assessed_at"] > 0
+    assert assessment["expires_at"] - assessment["assessed_at"] == 604800
     assert assessment["decision_fingerprint"]
     assert assessment["consensus_fingerprint"]
     assert contract.get_marketplace_eligibility(1) is True
@@ -97,6 +102,9 @@ def test_supported_registration_and_reads(direct_vm, direct_deploy):
         ({"operation_status": "Suspended"}, "STATUS_INVALID"),
         ({"scope_status": "Surrendered"}, "STATUS_INVALID"),
         ({"identity_match": "MISMATCH"}, "OPERATION_IDENTITY_MISMATCH"),
+        ({"publisher_binding": "MISMATCH"}, "OPERATION_IDENTITY_MISMATCH"),
+        ({"publisher_binding": "AMBIGUOUS"}, "PRODUCT_MAPPING_AMBIGUOUS"),
+        ({"publisher_binding": "", "evidence_complete": True}, "UNRESOLVED"),
         ({"product_mapping": "MISMATCH"}, "SCOPE_OR_PRODUCT_MISMATCH"),
         ({"product_mapping": "AMBIGUOUS"}, "PRODUCT_MAPPING_AMBIGUOUS"),
         ({"official_revision": "", "evidence_complete": False}, "UNRESOLVED"),
@@ -263,19 +271,27 @@ def test_claim_fingerprint_uses_utf8_for_non_ascii_claim_fields(
     assert listing["claim_fingerprint"] == expected
 
 
-def test_unchanged_reassessment_is_a_successful_noop(direct_vm, direct_deploy):
+def test_unchanged_reassessment_appends_fresh_expiry(direct_vm, direct_deploy):
+    direct_vm.warp("2026-08-11T00:00:00Z")
     contract = deploy(direct_vm, direct_deploy)
     register(contract)
+    first = json.loads(contract.get_current_assessment(1))
+    direct_vm.warp("2026-08-12T00:00:00Z")
     direct_vm.clear_mocks()
     register_mocks(direct_vm, extracted())
 
     revision = contract.reassess(1)
+    second = json.loads(contract.get_current_assessment(1))
 
-    assert revision == 0
-    assert contract.get_assessment_count(1) == 1
+    assert revision == 1
+    assert contract.get_assessment_count(1) == 2
+    assert second["history_relation"] == "UNCHANGED"
+    assert second["decision_fingerprint"] == first["decision_fingerprint"]
+    assert second["assessed_at"] > first["assessed_at"]
+    assert second["expires_at"] > first["expires_at"]
 
 
-def test_explanation_only_reassessment_is_a_successful_noop(
+def test_explanation_only_reassessment_appends_unchanged_revision(
     direct_vm, direct_deploy
 ):
     contract = deploy(direct_vm, direct_deploy)
@@ -285,8 +301,9 @@ def test_explanation_only_reassessment_is_a_successful_noop(
 
     revision = contract.reassess(1)
 
-    assert revision == 0
-    assert contract.get_assessment_count(1) == 1
+    assert revision == 1
+    assert contract.get_assessment_count(1) == 2
+    assert json.loads(contract.get_current_assessment(1))["history_relation"] == "UNCHANGED"
 
 
 def test_changed_official_revision_appends(direct_vm, direct_deploy):
@@ -314,6 +331,7 @@ def test_changed_official_revision_appends(direct_vm, direct_deploy):
         ("scope_effective_date", "2026-08-01"),
         ("identity_match", "MISMATCH"),
         ("product_mapping", "MISMATCH"),
+        ("publisher_binding", "CERTIFIED_OPERATION"),
     ],
 )
 def test_changed_decision_field_appends(
@@ -363,6 +381,7 @@ def test_incomplete_reassessment_appends_ambiguous_unresolved(
         ("official_revision", "2026-08-09"),
         ("identity_match", "MISMATCH"),
         ("product_mapping", "MISMATCH"),
+        ("publisher_binding", "CERTIFIED_OPERATION"),
         ("evidence_complete", False),
     ],
 )
@@ -528,11 +547,71 @@ def test_invalid_calendar_dates_fail_closed(
     assert assessment["outcome"] == "UNRESOLVED"
 
 
-def test_unavailable_source_does_not_write(direct_vm, direct_deploy):
+def test_unavailable_sources_write_immediately_expired_unresolved(
+    direct_vm, direct_deploy
+):
     direct_vm.strict_mocks = True
+    direct_vm.warp("2026-08-11T12:00:00Z")
     contract = direct_deploy("contracts/organic_scope.py")
 
-    with pytest.raises(Exception):
-        register(contract)
+    listing_id = register(contract)
+    assessment = json.loads(contract.get_current_assessment(listing_id))
 
-    assert contract.get_total_listings() == 0
+    assert contract.get_total_listings() == 1
+    assert assessment["outcome"] == "UNRESOLVED"
+    assert assessment["evidence_complete"] is False
+    assert assessment["assessed_at"] == assessment["expires_at"]
+    assert contract.get_marketplace_eligibility(listing_id) is False
+
+
+def test_supported_assessment_expires_fail_closed_at_exact_boundary(
+    direct_vm, direct_deploy
+):
+    direct_vm.warp("2026-08-11T00:00:00Z")
+    contract = deploy(direct_vm, direct_deploy)
+    register(contract)
+    assessment = json.loads(contract.get_current_assessment(1))
+    expected = int(datetime(2026, 8, 11, tzinfo=timezone.utc).timestamp())
+
+    assert assessment["assessed_at"] == expected
+    assert assessment["expires_at"] == expected + 604800
+    direct_vm.warp("2026-08-17T23:59:59Z")
+    assert contract.get_marketplace_eligibility(1) is True
+    direct_vm.warp("2026-08-18T00:00:00Z")
+    assert contract.get_marketplace_eligibility(1) is False
+
+
+def test_source_outage_reassessment_appends_expired_revision(
+    direct_vm, direct_deploy
+):
+    direct_vm.warp("2026-08-11T00:00:00Z")
+    contract = deploy(direct_vm, direct_deploy)
+    register(contract)
+    direct_vm.warp("2026-08-12T00:00:00Z")
+    direct_vm.clear_mocks()
+
+    revision = contract.reassess(1)
+    assessment = json.loads(contract.get_assessment(1, revision))
+
+    assert revision == 1
+    assert assessment["history_relation"] == "AMBIGUOUS"
+    assert assessment["outcome"] == "UNRESOLVED"
+    assert assessment["assessed_at"] == assessment["expires_at"]
+    assert contract.get_marketplace_eligibility(1) is False
+
+
+@pytest.mark.parametrize("binding", ["CLAIMED_SELLER", "CERTIFIED_OPERATION"])
+def test_only_claimed_seller_or_certified_operation_publisher_can_be_supported(
+    direct_vm, direct_deploy, binding
+):
+    contract = deploy(
+        direct_vm,
+        direct_deploy,
+        extracted(publisher_binding=binding),
+    )
+    register(contract)
+    assessment = json.loads(contract.get_current_assessment(1))
+
+    assert assessment["publisher_binding"] == binding
+    assert assessment["outcome"] == "SUPPORTED_BY_RECORD"
+    assert contract.get_marketplace_eligibility(1) is True

@@ -1,30 +1,35 @@
 {
   "project": "OrganicScope",
+  "review_stage": "PRE_DEPLOY_CANDIDATE",
   "network": "Studionet",
   "chain_id": 61999,
   "rpc": "https://studio.genlayer.com/api",
   "explorer": "https://explorer-studio.genlayer.com",
   "contract": "OrganicScope",
-  "contract_address": "0x7F6cfDA234C50a96825b80ac886623124C309189",
-  "deployment_transaction": "0x41b1e7128586c9234c49e681a632bfd28831d801d1567c34a6c56e1613df424f",
-  "source_commit": "3388e0d2b712111ab6104c5cf29e18e224ee79c7",
-  "release_code_commit": "63a037dc0a473c0d20cccd474efa3acf17bfee36",
+  "contract_address": "",
+  "deployment_transaction": "",
+  "source_commit": "",
+  "review_commit": "",
   "source_hash_algorithm": "SHA-256",
   "source_hash_input": "UTF-8 bytes of contracts/organic_scope.py only",
-  "source_hash": "2d8edfaf0a3b6aa9954e4d215af215b1c7df5817aad01341a9bcca8403156c91",
+  "source_hash": "2fc4965321acce873585d41f14f788ef4e852d0508f17e50b55ce353814bbace",
+  "specification_hash": "175af974dcae5d8f321d9e418ba8e138ac9c428744aaddc71e613f15d7e98585",
   "constructor_arguments": [],
-  "deployment_wallet": "0x277bf20771129ae224042d23b0311c1ac5a9ac1b",
+  "deployment_wallet": "",
   "upgrader": null,
-  "deployment_classification": "INTENTIONALLY_FROZEN",
+  "deployment_classification": "INTENTIONALLY_FROZEN_PENDING_USER_CONFIRMATION",
   "linked_contracts": [],
   "configuration_transactions": [],
-  "post_deploy_test": {
-    "registration_transaction": "0x145357cb536165d5bd73de99c36ca70c7a94e141df859f0c1ec332a5f84cb7fb",
-    "reassessment_transaction": "0xd18b1d87904167dcdada35c7e702dada58e1f52c3d5e2b4b214e0308483c8621",
-    "listing_id": 1,
-    "assessment_revision": 0,
-    "assessment_count": 1,
-    "outcome": "SUPPORTED_BY_RECORD",
-    "marketplace_eligible": true
-  }
+  "steward_request": "Add an assessment timestamp and expiry that fail closed after source outages, and bind accepted listing publishers to the claimed seller or certified operation.",
+  "remediation": {
+    "assessment_validity_seconds": 604800,
+    "incomplete_assessment_expires_immediately": true,
+    "expiry_boundary_is_exclusive": true,
+    "accepted_publisher_bindings": [
+      "CLAIMED_SELLER",
+      "CERTIFIED_OPERATION"
+    ],
+    "every_reassessment_appends_timestamped_revision": true
+  },
+  "post_deploy_test": {}
 }

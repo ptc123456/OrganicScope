@@ -97,8 +97,8 @@ describe("transaction journal", () => {
     expect(loadPendingTransaction()).toBeNull();
   });
 
-  it("accepts an unchanged reassessment as an exact no-op", () => {
-    expect(didAppendAssessment(1, 1)).toBe(false);
+  it("rejects an unchanged assessment count because renewal must append", () => {
+    expect(() => didAppendAssessment(1, 1)).toThrow("appended-revision");
   });
 
   it("accepts exactly one appended reassessment", () => {
@@ -106,7 +106,7 @@ describe("transaction journal", () => {
   });
 
   it("rejects ambiguous reassessment counts", () => {
-    expect(() => didAppendAssessment(1, 3)).toThrow("append-or-noop");
+    expect(() => didAppendAssessment(1, 3)).toThrow("appended-revision");
   });
 
   it("binds recovered registration to the complete frozen claim intent", () => {

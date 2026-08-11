@@ -359,9 +359,12 @@ const ASSESSMENT_KEYS = [
   "listing_id", "revision_index", "outcome", "listing_url", "nop_id",
   "claim_fingerprint", "operation_status", "operation_status_effective_date",
   "scope_name", "scope_status", "scope_effective_date", "official_revision",
-  "identity_match", "product_mapping", "history_relation", "explanation",
-  "evidence_complete", "decision_fingerprint", "consensus_fingerprint",
+  "identity_match", "product_mapping", "publisher_binding", "history_relation",
+  "explanation", "evidence_complete", "assessed_at", "expires_at",
+  "decision_fingerprint", "consensus_fingerprint",
 ] as const;
+
+const ASSESSMENT_VALIDITY_SECONDS = 604800;
 
 export async function validateListingRecord(value: unknown): Promise<ListingRecord> {
   const record = asObject(value, "Listing");
@@ -394,12 +397,17 @@ export async function validateListingRecord(value: unknown): Promise<ListingReco
 function deriveOutcome(assessment: Omit<Assessment, "outcome" | "listing_id" | "revision_index" | "history_relation" | "explanation" | "decision_fingerprint" | "consensus_fingerprint">): Outcome {
   if (assessment.operation_status && assessment.operation_status !== "CERTIFIED") return "STATUS_INVALID";
   if (assessment.scope_status && assessment.scope_status !== "CERTIFIED") return "STATUS_INVALID";
+  if (assessment.publisher_binding === "AMBIGUOUS") return "PRODUCT_MAPPING_AMBIGUOUS";
   if (!assessment.evidence_complete) return "UNRESOLVED";
+  if (assessment.publisher_binding === "MISMATCH") return "OPERATION_IDENTITY_MISMATCH";
   if (assessment.identity_match === "MISMATCH") return "OPERATION_IDENTITY_MISMATCH";
   if (assessment.identity_match === "AMBIGUOUS") return "PRODUCT_MAPPING_AMBIGUOUS";
   if (assessment.product_mapping === "MISMATCH") return "SCOPE_OR_PRODUCT_MISMATCH";
   if (assessment.product_mapping === "AMBIGUOUS") return "PRODUCT_MAPPING_AMBIGUOUS";
-  if (assessment.identity_match === "MATCH" && assessment.product_mapping === "MATCH") return "SUPPORTED_BY_RECORD";
+  if (assessment.identity_match === "MATCH" && assessment.product_mapping === "MATCH"
+    && ["CLAIMED_SELLER", "CERTIFIED_OPERATION"].includes(assessment.publisher_binding)) {
+    return "SUPPORTED_BY_RECORD";
+  }
   return "UNRESOLVED";
 }
 
@@ -414,8 +422,10 @@ export async function validateAssessmentRecord(
   if (!OUTCOMES.includes(outcome as Outcome)) throw new Error("Assessment returned an unsupported outcome.");
   const identityMatch = boundedString(record.identity_match, "Identity relation", 0, 16);
   const productMapping = boundedString(record.product_mapping, "Product mapping", 0, 16);
+  const publisherBinding = boundedString(record.publisher_binding, "Publisher binding", 0, 24);
   if (!["", "MATCH", "MISMATCH", "AMBIGUOUS"].includes(identityMatch)
-    || !["", "MATCH", "MISMATCH", "AMBIGUOUS"].includes(productMapping)) {
+    || !["", "MATCH", "MISMATCH", "AMBIGUOUS"].includes(productMapping)
+    || !["", "CLAIMED_SELLER", "CERTIFIED_OPERATION", "MISMATCH", "AMBIGUOUS"].includes(publisherBinding)) {
     throw new Error("Assessment returned an invalid semantic relation.");
   }
   const historyRelation = boundedString(record.history_relation, "History relation", 1, 32);
@@ -440,9 +450,12 @@ export async function validateAssessmentRecord(
     official_revision: validDateOrEmpty(record.official_revision, "Official revision"),
     identity_match: identityMatch as Assessment["identity_match"],
     product_mapping: productMapping as Assessment["product_mapping"],
+    publisher_binding: publisherBinding as Assessment["publisher_binding"],
     history_relation: historyRelation as Assessment["history_relation"],
     explanation: boundedString(record.explanation, "Assessment explanation", 0, 1200),
     evidence_complete: record.evidence_complete,
+    assessed_at: exactInteger(record.assessed_at, "Assessment timestamp"),
+    expires_at: exactInteger(record.expires_at, "Assessment expiry"),
     decision_fingerprint: fingerprintString(record.decision_fingerprint, "Decision fingerprint"),
     consensus_fingerprint: fingerprintString(record.consensus_fingerprint, "Consensus fingerprint"),
   };
@@ -457,7 +470,7 @@ export async function validateAssessmentRecord(
   }
   if ((expectedRevision === 0 && assessment.history_relation !== "INITIAL")
     || (expectedRevision > 0
-      && !["MATERIAL_CHANGE", "AMBIGUOUS"].includes(assessment.history_relation))
+      && !["UNCHANGED", "MATERIAL_CHANGE", "AMBIGUOUS"].includes(assessment.history_relation))
     || (assessment.history_relation === "AMBIGUOUS" && assessment.evidence_complete)
     || (["UNCHANGED", "MATERIAL_CHANGE"].includes(assessment.history_relation)
       && !assessment.evidence_complete)) {
@@ -472,12 +485,21 @@ export async function validateAssessmentRecord(
     assessment.official_revision,
     assessment.identity_match,
     assessment.product_mapping,
+    assessment.publisher_binding,
   ];
-  if (assessment.evidence_complete && required.some((item) => !item)) {
+  if (assessment.evidence_complete && (
+    required.some((item) => !item) || assessment.publisher_binding === "AMBIGUOUS"
+  )) {
     throw new Error("Assessment completeness conflicts with missing evidence.");
   }
   if (assessment.outcome !== deriveOutcome(assessment)) {
     throw new Error("Assessment outcome conflicts with its consequence fields.");
+  }
+  const expectedExpiry = assessment.assessed_at + (
+    assessment.evidence_complete ? ASSESSMENT_VALIDITY_SECONDS : 0
+  );
+  if (assessment.assessed_at < 1 || assessment.expires_at !== expectedExpiry) {
+    throw new Error("Assessment returned an invalid timestamp or expiry.");
   }
   const expectedDecision = await fingerprint({
     claim_fingerprint: assessment.claim_fingerprint,
@@ -488,6 +510,7 @@ export async function validateAssessmentRecord(
     operation_status: assessment.operation_status,
     operation_status_effective_date: assessment.operation_status_effective_date,
     product_mapping: assessment.product_mapping,
+    publisher_binding: assessment.publisher_binding,
     scope_effective_date: assessment.scope_effective_date,
     scope_name: assessment.scope_name,
     scope_status: assessment.scope_status,
@@ -524,16 +547,20 @@ export function validateListingBundleRecords(
     }
     if (revision > 0) {
       const previous = history[revision - 1];
-      if (assessment.history_relation === "INITIAL" || assessment.history_relation === "UNCHANGED"
-        || (assessment.history_relation === "AMBIGUOUS") === assessment.evidence_complete
-        || (assessment.history_relation === "MATERIAL_CHANGE"
-          && assessment.decision_fingerprint === previous.decision_fingerprint)) {
+      const sameDecision = assessment.decision_fingerprint === previous.decision_fingerprint;
+      if (assessment.history_relation === "INITIAL"
+        || (assessment.history_relation === "UNCHANGED" && (!assessment.evidence_complete || !sameDecision))
+        || (assessment.history_relation === "AMBIGUOUS" && assessment.evidence_complete)
+        || (assessment.history_relation === "MATERIAL_CHANGE" && (!assessment.evidence_complete || sameDecision))
+        || assessment.assessed_at < previous.assessed_at) {
         throw new Error("Listing bundle has an invalid appended history relation.");
       }
     }
   });
   const current = history[history.length - 1];
-  if (eligible !== (current.outcome === "SUPPORTED_BY_RECORD")) {
+  if (eligible && (current.outcome !== "SUPPORTED_BY_RECORD"
+    || !current.evidence_complete
+    || !["CLAIMED_SELLER", "CERTIFIED_OPERATION"].includes(current.publisher_binding))) {
     throw new Error("Marketplace eligibility conflicts with the current assessment.");
   }
   return { id, listing, current, history, eligible };

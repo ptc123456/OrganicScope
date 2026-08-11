@@ -39,4 +39,9 @@ describe("OrganicScope pre-deployment surface", () => {
     expect(screen.getByLabelText(/SKU or variant/)).toHaveProperty("maxLength", -1);
     expect(screen.getByLabelText("Exact public organic claim")).toHaveProperty("maxLength", -1);
   });
+
+  it("discloses the publisher-binding requirement before submission", () => {
+    render(<App />);
+    expect(screen.getByText(/listing publisher to match the claimed seller or certified operation/i)).not.toBeNull();
+  });
 });
