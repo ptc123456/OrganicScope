@@ -1,13 +1,13 @@
 {
   "project": "OrganicScope",
-  "review_stage": "PRE_DEPLOY_CANDIDATE",
+  "review_stage": "POST_DEPLOY_TEST_CANDIDATE",
   "network": "Studionet",
   "chain_id": 61999,
   "rpc": "https://studio.genlayer.com/api",
   "explorer": "https://explorer-studio.genlayer.com",
   "contract": "OrganicScope",
-  "contract_address": "",
-  "deployment_transaction": "",
+  "contract_address": "0x5a6d96C9eb13Be7CBf872801ecDb76FeEaDbdDFB",
+  "deployment_transaction": "0x787b44e61c11982b4d633e046fccdee71b7bb552a1aa2fac0307eb6429f4d183",
   "source_commit": "a0722906713fa42b18ceaa8771c5e717c65c8a99",
   "source_hash_algorithm": "SHA-256",
   "source_hash_input": "UTF-8 bytes of contracts/organic_scope.py only",
@@ -40,5 +40,28 @@
     ],
     "every_reassessment_appends_timestamped_revision": true
   },
-  "post_deploy_test": {}
+  "post_deploy_test": {
+    "deployment_status": "FINALIZED",
+    "deployment_consensus": "MAJORITY_AGREE",
+    "deployment_leader_execution": "SUCCESS",
+    "deployed_source_hash": "9df4a83808a13f968f4039d071ff720dd974146a445328d631e7b441949158b1",
+    "registration_transaction": "0x1a4b2c57cdbb2c442bdb2ce769dbd57213f149fe5d38c0ca74a88e87874f5fe0",
+    "reassessment_transaction": "0xe8e02996319479c4444d98ecff78711e52239a8e2b594256914ea54ea415f9c1",
+    "listing_id": 1,
+    "assessment_count": 2,
+    "marketplace_eligibility": true,
+    "stored_publisher_binding": "ACCEPTED_SELLER_OR_OPERATION",
+    "revision_0": {
+      "history_relation": "INITIAL",
+      "assessed_at": 1786440755,
+      "expires_at": 1787045555,
+      "decision_fingerprint": "76e5cd4c1571fedc9dee7a817427195ae425f777c1d61cfa40c59b043db3d3f1"
+    },
+    "revision_1": {
+      "history_relation": "UNCHANGED",
+      "assessed_at": 1786440924,
+      "expires_at": 1787045724,
+      "decision_fingerprint": "76e5cd4c1571fedc9dee7a817427195ae425f777c1d61cfa40c59b043db3d3f1"
+    }
+  }
 }

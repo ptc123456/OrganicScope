@@ -4,12 +4,15 @@ OrganicScope is a GenLayer dapp that checks whether an exact public organic prod
 
 It evaluates the relationship between two public records. It does not issue an organic certificate, inspect physical goods, or prove supply-chain custody.
 
-**Status:** publisher-equivalence remediation candidate. Live testing exposed two semantically identical accepted publisher labels alternating into false material changes, so the frozen diagnostic deployment is superseded. A new deployment requires fresh exact-revision PRE_DEPLOY approval.
+**Status:** canonical publisher-equivalence replacement deployed and live-tested on Studionet; POST_DEPLOY_TEST review and updated web release remain pending.
 
 ## Verified links
 
-- Candidate Studionet contract: pending fresh PRE_DEPLOY approval and user-authorized frozen deployment
-- Updated live app: pending candidate deployment, integration, and final review
+- [Replacement Studionet contract](https://explorer-studio.genlayer.com/address/0x5a6d96C9eb13Be7CBf872801ecDb76FeEaDbdDFB)
+- [Deployment transaction](https://explorer-studio.genlayer.com/tx/0x787b44e61c11982b4d633e046fccdee71b7bb552a1aa2fac0307eb6429f4d183)
+- [Canonical registration](https://explorer-studio.genlayer.com/tx/0x1a4b2c57cdbb2c442bdb2ce769dbd57213f149fe5d38c0ca74a88e87874f5fe0)
+- [Unchanged reassessment](https://explorer-studio.genlayer.com/tx/0xe8e02996319479c4444d98ecff78711e52239a8e2b594256914ea54ea415f9c1)
+- Updated live app: pending production release and final review
 
 ## Trust problem
 
@@ -82,7 +85,7 @@ npm install
 npm run dev
 ```
 
-`.env.example` intentionally remains empty until the freshly reviewed replacement address exists. Wallet connection always opens a provider selector; the app never silently chooses the first injected provider.
+`.env.example` and tracked `.env.production` contain the verified replacement address. Wallet connection always opens a provider selector; the app never silently chooses the first injected provider.
 
 ## Tests and verification
 
@@ -92,7 +95,7 @@ npm run build
 npm ls --all
 ```
 
-Current candidate frontend result: 4 files and 64 tests passed. The superseded diagnostic live probe was removed because its older schema is not candidate evidence.
+Current candidate frontend result: 4 files, 64 tests passed and one opt-in read-only live probe skipped. The focused live probe verifies both receipts and canonical unchanged state without submitting a transaction.
 
 Contract verification uses:
 
@@ -109,10 +112,11 @@ Current candidate contract result: 104 Direct Mode tests passed; lint and valida
 - Chain ID: `61999`
 - RPC: `https://studio.genlayer.com/api`
 - Explorer: `https://explorer-studio.genlayer.com`
-- Candidate classification: intentionally frozen; no upgrader; exact source/hash/wallet authorization recorded for deployment after PRE_DEPLOY approval
-- Replacement address and deployed-source parity: pending PRE_DEPLOY approval and deployment
+- Deployment classification: intentionally frozen; no upgrader
+- Replacement address: `0x5a6d96C9eb13Be7CBf872801ecDb76FeEaDbdDFB`
+- Deployed-source SHA-256: `9df4a83808a13f968f4039d071ff720dd974146a445328d631e7b441949158b1`
 
-The candidate manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).
+The post-deployment manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).
 
 ## Security and trust boundaries
 
@@ -130,5 +134,5 @@ The candidate manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MAN
 - A certification record does not prove that a physical item in a buyer's possession came from the certified operation.
 - Public pages may change, become inaccessible, or omit necessary scope or publisher-identity details; those cases cannot become `SUPPORTED_BY_RECORD`.
 - An outage that prevents validators from agreeing on an `UNRESOLVED` revision may leave the prior assessment stored, but it cannot remain eligible beyond its fixed seven-day expiry.
-- Replacement Studionet consensus latency is not claimed before new POST_DEPLOY_TEST evidence.
+- Studionet finality latency remains network-dependent; the frontend exposes the transaction hash immediately and waits for finality before authoritative readback.
 - The contract is intentionally frozen. A defect requires a new deployment, updated frontend configuration, source-parity proof, live tests, and fresh review.
