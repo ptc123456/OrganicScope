@@ -4,15 +4,12 @@ OrganicScope is a GenLayer dapp that checks whether an exact public organic prod
 
 It evaluates the relationship between two public records. It does not issue an organic certificate, inspect physical goods, or prove supply-chain custody.
 
-**Status:** replacement Studionet contract deployed and live-tested; POST_DEPLOY_TEST review and updated web release remain pending. The previous frozen deployment is superseded.
+**Status:** publisher-equivalence remediation candidate. Live testing exposed two semantically identical accepted publisher labels alternating into false material changes, so the frozen diagnostic deployment is superseded. A new deployment requires fresh exact-revision PRE_DEPLOY approval.
 
 ## Verified links
 
-- [Replacement Studionet contract](https://explorer-studio.genlayer.com/address/0x2795257A0BF9B071577cb59d2F4d5fAc7E063d9c)
-- [Deployment transaction](https://explorer-studio.genlayer.com/tx/0x5c819a8a6b848444bdd8304ad84cbbf3bd2d93070041ea667610c192ed34614f)
-- [Timestamped registration](https://explorer-studio.genlayer.com/tx/0xd524e1736b6aa161c2dcae4172d934d04af1fe062fd2d2740f2165373275df17)
-- [Timestamp-renewing reassessment](https://explorer-studio.genlayer.com/tx/0xcdbaaea73355c454845a8786d7c4bfa91e87f19b6ac0c3a0c5cb5a09cadab11c)
-- Updated live app: pending replacement-contract integration and final review
+- Candidate Studionet contract: pending fresh PRE_DEPLOY approval and user-authorized frozen deployment
+- Updated live app: pending candidate deployment, integration, and final review
 
 ## Trust problem
 
@@ -24,7 +21,7 @@ OrganicScope freezes the listing URL, operation ID, seller, product, optional SK
 
 Operation identifiers, statuses, and dates are deterministic. The necessary nondeterministic judgment is whether differently worded listing content, operation identity, certified scope, and product descriptions materially support the frozen claim.
 
-Each validator independently renders the product page and the contract-derived USDA profile, extracts the consequential fields, and compares semantic identity, publisher ownership, and product scope. `SUPPORTED_BY_RECORD` requires the listing publisher to match either the frozen claimed seller or the certified operation. Consensus controls a timestamped on-chain assessment and marketplace-eligibility signal. Missing, conflicting, incomplete, or expired evidence fails closed.
+Each validator independently renders the product page and the contract-derived USDA profile, extracts the consequential fields, and compares semantic identity, publisher ownership, and product scope. Model descriptions `CLAIMED_SELLER` and `CERTIFIED_OPERATION` are canonicalized to `ACCEPTED_SELLER_OR_OPERATION` because both satisfy the same publisher trust boundary. Consensus controls a timestamped on-chain assessment and marketplace-eligibility signal. Missing, conflicting, incomplete, or expired evidence fails closed.
 
 ## How it works
 
@@ -60,9 +57,9 @@ Public views:
 
 Possible outcomes are `SUPPORTED_BY_RECORD`, `OPERATION_IDENTITY_MISMATCH`, `STATUS_INVALID`, `SCOPE_OR_PRODUCT_MISMATCH`, `PRODUCT_MAPPING_AMBIGUOUS`, and `UNRESOLVED`. Eligibility is true only for the current `SUPPORTED_BY_RECORD` assessment.
 
-Consensus binds the frozen-claim fingerprint, status and dates, certified scope, official revision, identity relation, publisher binding, product mapping, evidence completeness, outcome, and deterministic decision/history fingerprints. Free-form explanation cannot alter the marketplace consequence.
+Consensus binds the frozen-claim fingerprint, status and dates, certified scope, official revision, identity relation, canonical publisher acceptance, product mapping, evidence completeness, outcome, and deterministic decision/history fingerprints. Free-form explanation cannot alter the marketplace consequence.
 
-Each stored assessment includes Unix `assessed_at` and `expires_at`. The eligibility view uses GenLayer's deterministic transaction timestamp and returns true only before expiry for a complete `SUPPORTED_BY_RECORD` assessment whose `publisher_binding` is `CLAIMED_SELLER` or `CERTIFIED_OPERATION`. At the exact expiry boundary it returns false.
+Each stored assessment includes Unix `assessed_at` and `expires_at`. The eligibility view uses GenLayer's deterministic transaction timestamp and returns true only before expiry for a complete `SUPPORTED_BY_RECORD` assessment whose `publisher_binding` is `ACCEPTED_SELLER_OR_OPERATION`. At the exact expiry boundary it returns false.
 
 ## Transaction lifecycle
 
@@ -85,7 +82,7 @@ npm install
 npm run dev
 ```
 
-`.env.example` contains the verified replacement Studionet address. Wallet connection always opens a provider selector; the app never silently chooses the first injected provider.
+`.env.example` intentionally remains empty until the freshly reviewed replacement address exists. Wallet connection always opens a provider selector; the app never silently chooses the first injected provider.
 
 ## Tests and verification
 
@@ -95,7 +92,7 @@ npm run build
 npm ls --all
 ```
 
-Current candidate frontend result: 4 files, 64 tests passed, with one opt-in read-only live probe skipped. Enabling the probe verifies both replacement transactions and authoritative state without submitting a write; its focused result is 37 passed.
+Current candidate frontend result: 4 files and 64 tests passed. The superseded diagnostic live probe was removed because its older schema is not candidate evidence.
 
 Contract verification uses:
 
@@ -112,11 +109,10 @@ Current candidate contract result: 104 Direct Mode tests passed; lint and valida
 - Chain ID: `61999`
 - RPC: `https://studio.genlayer.com/api`
 - Explorer: `https://explorer-studio.genlayer.com`
-- Deployment classification: intentionally frozen; no upgrader; deployed from the authorized Studionet wallet
-- Replacement address: `0x2795257A0BF9B071577cb59d2F4d5fAc7E063d9c`
-- Deployed-source SHA-256: `90b48546ccddf5e9e37f82f870d007419eb91b7577c12444e548889f43c36de0`
+- Candidate classification: intentionally frozen; no upgrader; exact source/hash/wallet authorization recorded for deployment after PRE_DEPLOY approval
+- Replacement address and deployed-source parity: pending PRE_DEPLOY approval and deployment
 
-The post-deployment manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).
+The candidate manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).
 
 ## Security and trust boundaries
 
@@ -124,7 +120,7 @@ The post-deployment manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYME
 - Public listing URLs reject credentials, fragments, private and loopback IPs, legacy numeric aliases, malformed ports, and Unicode-normalized numeric aliases.
 - Frozen fields use identical Unicode whitespace normalization and code-point limits in contract and frontend.
 - Model-produced consequential fields are bounded and never truncated into agreement.
-- A consensus-bound publisher relation prevents third-party pages from producing a supported signal merely by repeating the claim.
+- A consensus-bound canonical publisher relation prevents third-party pages from producing a supported signal merely by repeating the claim while treating the two permitted accepted descriptions as consequence-equivalent.
 - Complete assessments expire after seven days; incomplete or outage assessments expire immediately, and eligibility fails closed at expiry.
 - Wallet providers are explicitly selected and account/network changes are handled.
 - No secret, private key, wallet export, backend credential, or placeholder contract address belongs in the repository.
@@ -134,5 +130,5 @@ The post-deployment manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYME
 - A certification record does not prove that a physical item in a buyer's possession came from the certified operation.
 - Public pages may change, become inaccessible, or omit necessary scope or publisher-identity details; those cases cannot become `SUPPORTED_BY_RECORD`.
 - An outage that prevents validators from agreeing on an `UNRESOLVED` revision may leave the prior assessment stored, but it cannot remain eligible beyond its fixed seven-day expiry.
-- Replacement registration and reassessment each reached finalized majority agreement and successful leader execution; latency remains dependent on Studionet consensus conditions.
+- Replacement Studionet consensus latency is not claimed before new POST_DEPLOY_TEST evidence.
 - The contract is intentionally frozen. A defect requires a new deployment, updated frontend configuration, source-parity proof, live tests, and fresh review.

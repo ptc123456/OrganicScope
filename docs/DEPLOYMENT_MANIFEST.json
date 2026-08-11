@@ -1,18 +1,18 @@
 {
   "project": "OrganicScope",
-  "review_stage": "POST_DEPLOY_TEST_CANDIDATE",
+  "review_stage": "PRE_DEPLOY_CANDIDATE",
   "network": "Studionet",
   "chain_id": 61999,
   "rpc": "https://studio.genlayer.com/api",
   "explorer": "https://explorer-studio.genlayer.com",
   "contract": "OrganicScope",
-  "contract_address": "0x2795257A0BF9B071577cb59d2F4d5fAc7E063d9c",
-  "deployment_transaction": "0x5c819a8a6b848444bdd8304ad84cbbf3bd2d93070041ea667610c192ed34614f",
-  "source_commit": "05d04c423093660b4291b8abe053c363a7597026",
+  "contract_address": "",
+  "deployment_transaction": "",
+  "source_commit": "a0722906713fa42b18ceaa8771c5e717c65c8a99",
   "source_hash_algorithm": "SHA-256",
   "source_hash_input": "UTF-8 bytes of contracts/organic_scope.py only",
-  "source_hash": "90b48546ccddf5e9e37f82f870d007419eb91b7577c12444e548889f43c36de0",
-  "specification_hash": "175af974dcae5d8f321d9e418ba8e138ac9c428744aaddc71e613f15d7e98585",
+  "source_hash": "9df4a83808a13f968f4039d071ff720dd974146a445328d631e7b441949158b1",
+  "specification_hash": "1f2fa7f0631c0b66e13e37f4dee8d0fb3f66a5babec0815606abfd1224e573a0",
   "constructor_arguments": [],
   "deployment_wallet": "0x277bf20771129ae224042d23b0311c1ac5a9ac1b",
   "upgrader": null,
@@ -21,8 +21,8 @@
     "authorized_by": "user",
     "network": "Studionet",
     "wallet": "0x277bf20771129ae224042d23b0311c1ac5a9ac1b",
-    "source_commit": "05d04c423093660b4291b8abe053c363a7597026",
-    "source_hash": "90b48546ccddf5e9e37f82f870d007419eb91b7577c12444e548889f43c36de0",
+    "source_commit": "a0722906713fa42b18ceaa8771c5e717c65c8a99",
+    "source_hash": "9df4a83808a13f968f4039d071ff720dd974146a445328d631e7b441949158b1",
     "classification": "INTENTIONALLY_FROZEN",
     "condition": "AFTER_PRE_DEPLOY_APPROVED"
   },
@@ -33,36 +33,12 @@
     "assessment_validity_seconds": 604800,
     "incomplete_assessment_expires_immediately": true,
     "expiry_boundary_is_exclusive": true,
-    "accepted_publisher_bindings": [
+    "stored_accepted_publisher_binding": "ACCEPTED_SELLER_OR_OPERATION",
+    "equivalent_model_outputs": [
       "CLAIMED_SELLER",
       "CERTIFIED_OPERATION"
     ],
     "every_reassessment_appends_timestamped_revision": true
   },
-  "post_deploy_test": {
-    "deployment": {
-      "status": "FINALIZED",
-      "consensus": "MAJORITY_AGREE",
-      "leader_execution": "SUCCESS",
-      "deployed_source_hash": "90b48546ccddf5e9e37f82f870d007419eb91b7577c12444e548889f43c36de0"
-    },
-    "registration_transaction": "0xd524e1736b6aa161c2dcae4172d934d04af1fe062fd2d2740f2165373275df17",
-    "reassessment_transaction": "0xcdbaaea73355c454845a8786d7c4bfa91e87f19b6ac0c3a0c5cb5a09cadab11c",
-    "transactions_finalized": true,
-    "consensus_result": "MAJORITY_AGREE",
-    "leader_execution": "SUCCESS",
-    "listing_id": 1,
-    "assessment_count": 2,
-    "marketplace_eligibility": true,
-    "revision_0": {
-      "publisher_binding": "CERTIFIED_OPERATION",
-      "assessed_at": 1786437728,
-      "expires_at": 1787042528
-    },
-    "revision_1": {
-      "publisher_binding": "CLAIMED_SELLER",
-      "assessed_at": 1786437916,
-      "expires_at": 1787042716
-    }
-  }
+  "post_deploy_test": {}
 }
