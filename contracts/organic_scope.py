@@ -440,17 +440,17 @@ class OrganicScope(gl.Contract):
         if len(nop_id) != 10 or not all("0" <= char <= "9" for char in nop_id):
             raise gl.vm.UserError("NOP ID must contain exactly ten digits")
 
-        seller = _clean(seller_name, 160)
-        product = _clean(product_name, 240)
-        sku = _clean(sku_variant, 120)
-        claim = _clean(organic_claim, 600)
-        if len(seller) < 2 or len(seller_name) > 160:
+        seller = _normalize_whitespace(seller_name)
+        product = _normalize_whitespace(product_name)
+        sku = _normalize_whitespace(sku_variant)
+        claim = _normalize_whitespace(organic_claim)
+        if len(seller) < 2 or len(seller) > 160:
             raise gl.vm.UserError("Seller name length is invalid")
-        if len(product) < 2 or len(product_name) > 240:
+        if len(product) < 2 or len(product) > 240:
             raise gl.vm.UserError("Product name length is invalid")
-        if len(sku_variant) > 120:
+        if len(sku) > 120:
             raise gl.vm.UserError("SKU or variant length is invalid")
-        if len(claim) < 3 or len(organic_claim) > 600:
+        if len(claim) < 3 or len(claim) > 600:
             raise gl.vm.UserError("Organic claim length is invalid")
 
         claim_facts = {

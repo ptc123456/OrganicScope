@@ -455,6 +455,27 @@ def test_frozen_claim_uses_explicit_cross_runtime_whitespace(
     assert first["claim_fingerprint"] == second["claim_fingerprint"]
 
 
+def test_frozen_claim_limits_apply_after_whitespace_canonicalization(
+    direct_vm, direct_deploy
+):
+    contract = deploy(direct_vm, direct_deploy)
+    padding = " " * 700
+
+    register(
+        contract,
+        seller_name=SELLER_NAME + padding,
+        product_name=PRODUCT_NAME + padding,
+        sku_variant=SKU_VARIANT + padding,
+        organic_claim=ORGANIC_CLAIM + padding,
+    )
+    listing = json.loads(contract.get_listing(1))
+
+    assert listing["seller_name"] == SELLER_NAME
+    assert listing["product_name"] == PRODUCT_NAME
+    assert listing["sku_variant"] == SKU_VARIANT
+    assert listing["organic_claim"] == ORGANIC_CLAIM
+
+
 def test_validator_accepts_nonconsequential_wording(direct_vm, direct_deploy):
     contract = deploy(
         direct_vm,
