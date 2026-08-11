@@ -190,9 +190,14 @@ def _normalize_assessment(
     product_mapping = _upper_enum(
         raw.get("product_mapping"), ("MATCH", "MISMATCH", "AMBIGUOUS")
     )
-    publisher_binding = _upper_enum(
+    raw_publisher_binding = _upper_enum(
         raw.get("publisher_binding"),
         ("CLAIMED_SELLER", "CERTIFIED_OPERATION", "MISMATCH", "AMBIGUOUS"),
+    )
+    publisher_binding = (
+        "ACCEPTED_SELLER_OR_OPERATION"
+        if raw_publisher_binding in ("CLAIMED_SELLER", "CERTIFIED_OPERATION")
+        else raw_publisher_binding
     )
 
     assessment = {
@@ -591,6 +596,6 @@ class OrganicScope(gl.Contract):
             current.get("outcome") == "SUPPORTED_BY_RECORD"
             and current.get("evidence_complete") is True
             and current.get("publisher_binding")
-            in ("CLAIMED_SELLER", "CERTIFIED_OPERATION")
+            == "ACCEPTED_SELLER_OR_OPERATION"
             and _transaction_timestamp() < int(current.get("expires_at", 0))
         )

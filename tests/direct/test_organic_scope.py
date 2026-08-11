@@ -87,7 +87,7 @@ def test_supported_registration_and_reads(direct_vm, direct_deploy):
     assert listing["organic_claim"] == ORGANIC_CLAIM
     assert listing["claim_fingerprint"] == assessment["claim_fingerprint"]
     assert assessment["outcome"] == "SUPPORTED_BY_RECORD"
-    assert assessment["publisher_binding"] == "CLAIMED_SELLER"
+    assert assessment["publisher_binding"] == "ACCEPTED_SELLER_OR_OPERATION"
     assert assessment["history_relation"] == "INITIAL"
     assert assessment["assessed_at"] > 0
     assert assessment["expires_at"] - assessment["assessed_at"] == 604800
@@ -331,7 +331,6 @@ def test_changed_official_revision_appends(direct_vm, direct_deploy):
         ("scope_effective_date", "2026-08-01"),
         ("identity_match", "MISMATCH"),
         ("product_mapping", "MISMATCH"),
-        ("publisher_binding", "CERTIFIED_OPERATION"),
     ],
 )
 def test_changed_decision_field_appends(
@@ -381,7 +380,7 @@ def test_incomplete_reassessment_appends_ambiguous_unresolved(
         ("official_revision", "2026-08-09"),
         ("identity_match", "MISMATCH"),
         ("product_mapping", "MISMATCH"),
-        ("publisher_binding", "CERTIFIED_OPERATION"),
+        ("publisher_binding", "MISMATCH"),
         ("evidence_complete", False),
     ],
 )
@@ -633,6 +632,31 @@ def test_only_claimed_seller_or_certified_operation_publisher_can_be_supported(
     register(contract)
     assessment = json.loads(contract.get_current_assessment(1))
 
-    assert assessment["publisher_binding"] == binding
+    assert assessment["publisher_binding"] == "ACCEPTED_SELLER_OR_OPERATION"
     assert assessment["outcome"] == "SUPPORTED_BY_RECORD"
     assert contract.get_marketplace_eligibility(1) is True
+
+
+def test_accepted_publisher_variants_are_consensus_and_history_equivalent(
+    direct_vm, direct_deploy
+):
+    contract = deploy(
+        direct_vm,
+        direct_deploy,
+        extracted(publisher_binding="CLAIMED_SELLER"),
+    )
+    register(contract)
+    first = json.loads(contract.get_current_assessment(1))
+    direct_vm.clear_mocks()
+    register_mocks(
+        direct_vm,
+        extracted(publisher_binding="CERTIFIED_OPERATION"),
+    )
+
+    assert direct_vm.run_validator() is True
+    revision = contract.reassess(1)
+    second = json.loads(contract.get_assessment(1, revision))
+
+    assert second["publisher_binding"] == "ACCEPTED_SELLER_OR_OPERATION"
+    assert second["history_relation"] == "UNCHANGED"
+    assert second["decision_fingerprint"] == first["decision_fingerprint"]

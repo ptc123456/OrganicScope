@@ -34,7 +34,7 @@ export interface Assessment {
   official_revision: string;
   identity_match: "MATCH" | "MISMATCH" | "AMBIGUOUS" | "";
   product_mapping: "MATCH" | "MISMATCH" | "AMBIGUOUS" | "";
-  publisher_binding: "CLAIMED_SELLER" | "CERTIFIED_OPERATION" | "MISMATCH" | "AMBIGUOUS" | "";
+  publisher_binding: "ACCEPTED_SELLER_OR_OPERATION" | "MISMATCH" | "AMBIGUOUS" | "";
   history_relation: "INITIAL" | "UNCHANGED" | "MATERIAL_CHANGE" | "AMBIGUOUS";
   explanation: string;
   evidence_complete: boolean;

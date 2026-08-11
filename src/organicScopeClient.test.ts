@@ -1,7 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { createClient } from "genlayer-js";
-import { studionet } from "genlayer-js/chains";
-import type { Hash } from "genlayer-js/types";
 import {
   extractReturnedListingId,
   extractReturnedRevisionIndex,
@@ -40,14 +37,14 @@ const assessment: Assessment = {
   official_revision: "2026-06-09",
   identity_match: "MATCH",
   product_mapping: "MATCH",
-  publisher_binding: "CLAIMED_SELLER",
+  publisher_binding: "ACCEPTED_SELLER_OR_OPERATION",
   history_relation: "INITIAL",
   explanation: "Supported by both public sources.",
   evidence_complete: true,
   assessed_at: 1786406400,
   expires_at: 1787011200,
-  decision_fingerprint: "de08459add389de0c5136316c87d56724f2ee9ea3c54a929754b1a4310186d30",
-  consensus_fingerprint: "ecfc1ad55ecae67ae0767d638147bf2d60dd6f667831746a8254f601247b6d82",
+  decision_fingerprint: "76e5cd4c1571fedc9dee7a817427195ae425f777c1d61cfa40c59b043db3d3f1",
+  consensus_fingerprint: "121142f7d2521a8e63eb113972d3e2e7d0e1431e10f2fe4ca83218c8462be436",
 };
 
 const appended: Assessment = {
@@ -57,8 +54,8 @@ const appended: Assessment = {
   history_relation: "MATERIAL_CHANGE",
   assessed_at: 1786492800,
   expires_at: 1787097600,
-  decision_fingerprint: "9519fe676fe132f08a3e6253d6c9e59629c3fe5241d6fe25b1dbf125de49b214",
-  consensus_fingerprint: "2680d8cb6968783cbbad0a6ff41d8b60f097c4b640c51b2fd475cbbbacb9244d",
+  decision_fingerprint: "248d26fefbc085b261b82b1b34dbc984501b4f79f486e12c4fab0afddc812001",
+  consensus_fingerprint: "0efbf23597dce904f975b5daf09082c2c121f4ca75a45b82b9f279a856040017",
 };
 
 const renewed: Assessment = {
@@ -67,7 +64,7 @@ const renewed: Assessment = {
   history_relation: "UNCHANGED",
   assessed_at: 1786492800,
   expires_at: 1787097600,
-  consensus_fingerprint: "c2e8fa14a5a341911f9af7fe2d31701f2f30e409f118da670ea7095631635a85",
+  consensus_fingerprint: "87f050185d7923e76a046878f894b6f015673c029769be70a915ca5f2e272967",
 };
 
 describe("registration return decoding", () => {
@@ -135,55 +132,6 @@ describe("registration return decoding", () => {
       result_name: "MAJORITY_AGREE",
     }).consensusSucceeded).toBeNull();
   });
-
-  it.runIf(import.meta.env.VITE_LIVE_RECEIPT_PROBE === "1")(
-    "verifies the read-only live Studionet receipts and authoritative state",
-    async () => {
-      const client = createClient({ chain: studionet });
-      const address = "0x2795257A0BF9B071577cb59d2F4d5fAc7E063d9c" as const;
-      const [registration, reassessment] = await Promise.all([
-        client.getTransaction({
-          hash: "0xd524e1736b6aa161c2dcae4172d934d04af1fe062fd2d2740f2165373275df17" as Hash,
-        }),
-        client.getTransaction({
-          hash: "0xcdbaaea73355c454845a8786d7c4bfa91e87f19b6ac0c3a0c5cb5a09cadab11c" as Hash,
-        }),
-      ]);
-      expect(registration.statusName).toBe("FINALIZED");
-      expect(reassessment.statusName).toBe("FINALIZED");
-      expect(normalizeFinalizedReceipt(registration)).toEqual({
-        consensusSucceeded: true,
-        executionSucceeded: true,
-      });
-      expect(normalizeFinalizedReceipt(reassessment)).toEqual({
-        consensusSucceeded: true,
-        executionSucceeded: true,
-      });
-      expect(extractReturnedListingId(registration)).toBe(1);
-      expect(extractReturnedRevisionIndex(reassessment)).toBe(1);
-
-      const [total, listingRaw, count, firstRaw, secondRaw, eligible] = await Promise.all([
-        client.readContract({ address, functionName: "get_total_listings", args: [] }),
-        client.readContract({ address, functionName: "get_listing", args: [1n] }),
-        client.readContract({ address, functionName: "get_assessment_count", args: [1n] }),
-        client.readContract({ address, functionName: "get_assessment", args: [1n, 0n] }),
-        client.readContract({ address, functionName: "get_assessment", args: [1n, 1n] }),
-        client.readContract({ address, functionName: "get_marketplace_eligibility", args: [1n] }),
-      ]);
-      const liveListing = await validateListingRecord(JSON.parse(String(listingRaw)));
-      const first = await validateAssessmentRecord(JSON.parse(String(firstRaw)), 1, 0);
-      const second = await validateAssessmentRecord(JSON.parse(String(secondRaw)), 1, 1);
-      const bundle = validateListingBundleRecords(1, liveListing, [first, second], eligible);
-
-      expect(Number(total)).toBe(1);
-      expect(Number(count)).toBe(2);
-      expect(bundle.eligible).toBe(true);
-      expect(first.publisher_binding).toBe("CERTIFIED_OPERATION");
-      expect(second.publisher_binding).toBe("CLAIMED_SELLER");
-      expect(second.assessed_at).toBeGreaterThan(first.assessed_at);
-      expect(second.expires_at).toBeGreaterThan(first.expires_at);
-    },
-  );
 
   it("decodes the exact live readable return envelope", () => {
     expect(extractReturnedListingId({

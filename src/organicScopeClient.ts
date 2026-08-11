@@ -405,7 +405,7 @@ function deriveOutcome(assessment: Omit<Assessment, "outcome" | "listing_id" | "
   if (assessment.product_mapping === "MISMATCH") return "SCOPE_OR_PRODUCT_MISMATCH";
   if (assessment.product_mapping === "AMBIGUOUS") return "PRODUCT_MAPPING_AMBIGUOUS";
   if (assessment.identity_match === "MATCH" && assessment.product_mapping === "MATCH"
-    && ["CLAIMED_SELLER", "CERTIFIED_OPERATION"].includes(assessment.publisher_binding)) {
+    && assessment.publisher_binding === "ACCEPTED_SELLER_OR_OPERATION") {
     return "SUPPORTED_BY_RECORD";
   }
   return "UNRESOLVED";
@@ -422,10 +422,10 @@ export async function validateAssessmentRecord(
   if (!OUTCOMES.includes(outcome as Outcome)) throw new Error("Assessment returned an unsupported outcome.");
   const identityMatch = boundedString(record.identity_match, "Identity relation", 0, 16);
   const productMapping = boundedString(record.product_mapping, "Product mapping", 0, 16);
-  const publisherBinding = boundedString(record.publisher_binding, "Publisher binding", 0, 24);
+  const publisherBinding = boundedString(record.publisher_binding, "Publisher binding", 0, 32);
   if (!["", "MATCH", "MISMATCH", "AMBIGUOUS"].includes(identityMatch)
     || !["", "MATCH", "MISMATCH", "AMBIGUOUS"].includes(productMapping)
-    || !["", "CLAIMED_SELLER", "CERTIFIED_OPERATION", "MISMATCH", "AMBIGUOUS"].includes(publisherBinding)) {
+    || !["", "ACCEPTED_SELLER_OR_OPERATION", "MISMATCH", "AMBIGUOUS"].includes(publisherBinding)) {
     throw new Error("Assessment returned an invalid semantic relation.");
   }
   const historyRelation = boundedString(record.history_relation, "History relation", 1, 32);
@@ -560,7 +560,7 @@ export function validateListingBundleRecords(
   const current = history[history.length - 1];
   if (eligible && (current.outcome !== "SUPPORTED_BY_RECORD"
     || !current.evidence_complete
-    || !["CLAIMED_SELLER", "CERTIFIED_OPERATION"].includes(current.publisher_binding))) {
+    || current.publisher_binding !== "ACCEPTED_SELLER_OR_OPERATION")) {
     throw new Error("Marketplace eligibility conflicts with the current assessment.");
   }
   return { id, listing, current, history, eligible };
