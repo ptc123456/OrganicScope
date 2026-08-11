@@ -109,7 +109,7 @@ Current candidate contract result: 103 Direct Mode tests passed; lint and valida
 - Chain ID: `61999`
 - RPC: `https://studio.genlayer.com/api`
 - Explorer: `https://explorer-studio.genlayer.com`
-- Candidate classification: intentionally frozen; no upgrader, pending fresh user confirmation before deployment
+- Candidate classification: intentionally frozen; no upgrader; deployment wallet confirmed for the later authorized Studionet action
 - Replacement address and deployed-source parity: pending PRE_DEPLOY approval and deployment
 
 The candidate manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).

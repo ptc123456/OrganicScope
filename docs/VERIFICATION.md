@@ -3,13 +3,14 @@
 ## Candidate identity
 
 - Stage: `PRE_DEPLOY_CANDIDATE`
-- Source commit: pending clean candidate commit
-- Review commit: pending manifest-binding commit
+- Source commit: `e737695d35b1da69724c1ebf1e63f00f1c0aa223`
+- Review commit: pending final wallet/classification binding
 - Contract source SHA-256: `2fc4965321acce873585d41f14f788ef4e852d0508f17e50b55ce353814bbace`
 - Private specification SHA-256: `175af974dcae5d8f321d9e418ba8e138ac9c428744aaddc71e613f15d7e98585`
 - Network target: Studionet, chain ID `61999`
 - Replacement contract and deployment transaction: intentionally blank before PRE_DEPLOY approval
-- Candidate classification: intentionally frozen, pending fresh user confirmation
+- Deployment wallet: `0x277bf20771129ae224042d23b0311c1ac5a9ac1b`
+- Candidate classification: intentionally frozen; no upgrader
 
 The previous frozen deployment is not source or live evidence for this candidate. No replacement address is present in `.env.example` or frontend runtime configuration.
 
@@ -36,4 +37,4 @@ The previous frozen deployment is not source or live evidence for this candidate
 
 ## PRE_DEPLOY boundary
 
-No replacement deployment, transaction, source readback, live assessment, or updated Vercel bundle exists yet. Deployment requires a clean exact revision, fresh wallet/frozen confirmation, anonymous PRE_DEPLOY approval, and separate user authorization. POST_DEPLOY_TEST must prove deployed-source parity, timestamp/expiry readback, both accepted publisher-binding semantics, exact-boundary fail-closed eligibility, a handled source-outage path where safely reproducible, and a fresh timestamped reassessment.
+No replacement deployment, transaction, source readback, live assessment, or updated Vercel bundle exists yet. The user confirmed the wallet and intentionally frozen classification; deployment remains prohibited until anonymous PRE_DEPLOY approval and a separate exact-revision deployment authorization. POST_DEPLOY_TEST must prove deployed-source parity, timestamp/expiry readback, both accepted publisher-binding semantics, exact-boundary fail-closed eligibility, a handled source-outage path where safely reproducible, and a fresh timestamped reassessment.
