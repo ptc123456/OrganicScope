@@ -101,7 +101,7 @@ wsl.exe -e bash -lc "cd /mnt/e/Genlayer-Projects/OrganicScope && .venv-wsl/bin/p
 wsl.exe -e bash -lc "cd /mnt/e/Genlayer-Projects/OrganicScope && .venv-wsl/bin/genvm-lint check contracts/organic_scope.py"
 ```
 
-Current candidate contract result: 103 Direct Mode tests passed; lint and validation passed with 8 methods, 6 views, 2 writes, and zero constructor arguments. See [verification evidence](docs/VERIFICATION.md).
+Current candidate contract result: 104 Direct Mode tests passed; lint and validation passed with 8 methods, 6 views, 2 writes, and zero constructor arguments. See [verification evidence](docs/VERIFICATION.md).
 
 ## Deployment
 
