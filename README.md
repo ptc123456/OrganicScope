@@ -4,7 +4,7 @@ OrganicScope is a GenLayer dapp that checks whether an exact public organic prod
 
 It evaluates the relationship between two public records. It does not issue an organic certificate, inspect physical goods, or prove supply-chain custody.
 
-**Status:** canonical publisher-equivalence replacement deployed and live-tested on Studionet; POST_DEPLOY_TEST review and updated web release remain pending.
+**Status:** canonical publisher-equivalence replacement deployed and live-tested on Studionet; POST_DEPLOY_TEST is approved and the updated production web release is live. Final anonymous release review remains pending.
 
 ## Verified links
 
@@ -12,7 +12,7 @@ It evaluates the relationship between two public records. It does not issue an o
 - [Deployment transaction](https://explorer-studio.genlayer.com/tx/0x787b44e61c11982b4d633e046fccdee71b7bb552a1aa2fac0307eb6429f4d183)
 - [Canonical registration](https://explorer-studio.genlayer.com/tx/0x1a4b2c57cdbb2c442bdb2ce769dbd57213f149fe5d38c0ca74a88e87874f5fe0)
 - [Unchanged reassessment](https://explorer-studio.genlayer.com/tx/0xe8e02996319479c4444d98ecff78711e52239a8e2b594256914ea54ea415f9c1)
-- Updated live app: pending production release and final review
+- [Live app](https://organic-scope.vercel.app)
 
 ## Trust problem
 

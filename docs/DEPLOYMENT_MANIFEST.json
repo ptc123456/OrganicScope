@@ -1,6 +1,6 @@
 {
   "project": "OrganicScope",
-  "review_stage": "POST_DEPLOY_TEST_CANDIDATE",
+  "review_stage": "POST_GITHUB_VERCEL_FINAL_CANDIDATE",
   "network": "Studionet",
   "chain_id": 61999,
   "rpc": "https://studio.genlayer.com/api",
@@ -63,5 +63,20 @@
       "expires_at": 1787045724,
       "decision_fingerprint": "76e5cd4c1571fedc9dee7a817427195ae425f777c1d61cfa40c59b043db3d3f1"
     }
+  },
+  "public_release": {
+    "github_repository": "https://github.com/ptc123456/OrganicScope",
+    "release_code_commit": "3cdd7772815599d7e699a88b629a78ea63a3cd7a",
+    "vercel_team": "shingg",
+    "vercel_project": "organic-scope",
+    "deployment_id": "dpl_ErKDzRJvp9WaM7tsBvmUYiLqCWRY",
+    "deployment_url": "https://organic-scope-mjxyjr9ti-shingg.vercel.app",
+    "canonical_live_url": "https://organic-scope.vercel.app",
+    "production_asset": "index-BdPafLw3.js",
+    "production_asset_bytes": 609460,
+    "production_asset_sha256": "38feffb9a54f75ce1d41f4420659537f72348ed054c55bb202b40fa96b42969a",
+    "local_production_bundle_parity": true,
+    "runtime_contract_address_occurrences": 1,
+    "superseded_runtime_address_occurrences": 0
   }
 }

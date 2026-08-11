@@ -2,7 +2,7 @@
 
 ## Candidate identity
 
-- Stage: `POST_DEPLOY_TEST_CANDIDATE`
+- Stage: `POST_GITHUB_VERCEL_FINAL_CANDIDATE`
 - Source commit: `a0722906713fa42b18ceaa8771c5e717c65c8a99`
 - Review revision: bound externally by the anonymous submission package to the exact HEAD containing this document
 - Contract source SHA-256: `9df4a83808a13f968f4039d071ff720dd974146a445328d631e7b441949158b1`
@@ -70,6 +70,17 @@ Direct regression changes the validator payload from `CLAIMED_SELLER` to `CERTIF
 - Revisions `0` and `1` share decision fingerprint `76e5cd4c1571fedc9dee7a817427195ae425f777c1d61cfa40c59b043db3d3f1`; revision `1` advances timestamp and expiry while preserving the semantic decision.
 - Exact-boundary expiry and handled-outage behavior remain deterministically proven in Direct Mode; forcing a real official-source outage is not safe or reproducible.
 
-## POST_DEPLOY_TEST boundary
+## Public release evidence
 
-GitHub push, Vercel deployment, canonical production alias, production-bundle parity and public live-web evidence belong to `POST_GITHUB_VERCEL_FINAL`. No additional contract write is required for this checkpoint unless independent review identifies a concrete missing branch that cannot be established read-only.
+- GitHub repository: `https://github.com/ptc123456/OrganicScope`; public `main` contains release-code commit `3cdd7772815599d7e699a88b629a78ea63a3cd7a`.
+- Vercel team/project: `shingg/organic-scope`.
+- Production deployment: `dpl_ErKDzRJvp9WaM7tsBvmUYiLqCWRY`, status `READY`, target `production`.
+- Deployment URL: `https://organic-scope-mjxyjr9ti-shingg.vercel.app`.
+- Canonical alias: `https://organic-scope.vercel.app`.
+- Vercel production environment `VITE_CONTRACT_ADDRESS` is bound to `0x5a6d96C9eb13Be7CBf872801ecDb76FeEaDbdDFB`.
+- Local and production bundles both use `index-BdPafLw3.js`, contain `609460` bytes and reproduce SHA-256 `38feffb9a54f75ce1d41f4420659537f72348ed054c55bb202b40fa96b42969a`.
+- The production bundle contains the current contract address exactly once and the superseded public address zero times.
+- Live browser smoke loaded listing `1` without connecting a wallet and displayed revision `1`, `SUPPORTED_BY_RECORD`, eligibility `TRUE`, canonical publisher binding, `UNCHANGED`, assessment/expiry timestamps and both append-only revisions with no console errors.
+- Selecting `Connect wallet` opened an explicit provider-selection dialog; no provider was silently selected and no account request or transaction was made.
+
+The exact final presentation revision is bound externally by the anonymous `POST_GITHUB_VERCEL_FINAL` package. No additional contract write is required.
