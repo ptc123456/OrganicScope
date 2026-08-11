@@ -137,17 +137,51 @@ describe("registration return decoding", () => {
   });
 
   it.runIf(import.meta.env.VITE_LIVE_RECEIPT_PROBE === "1")(
-    "normalizes the read-only live Studionet registration receipt",
+    "verifies the read-only live Studionet receipts and authoritative state",
     async () => {
-      const receipt = await createClient({ chain: studionet }).getTransaction({
-        hash: "0x145357cb536165d5bd73de99c36ca70c7a94e141df859f0c1ec332a5f84cb7fb" as Hash,
-      });
-      expect(receipt.statusName).toBe("FINALIZED");
-      expect(normalizeFinalizedReceipt(receipt)).toEqual({
+      const client = createClient({ chain: studionet });
+      const address = "0x2795257A0BF9B071577cb59d2F4d5fAc7E063d9c" as const;
+      const [registration, reassessment] = await Promise.all([
+        client.getTransaction({
+          hash: "0xd524e1736b6aa161c2dcae4172d934d04af1fe062fd2d2740f2165373275df17" as Hash,
+        }),
+        client.getTransaction({
+          hash: "0xcdbaaea73355c454845a8786d7c4bfa91e87f19b6ac0c3a0c5cb5a09cadab11c" as Hash,
+        }),
+      ]);
+      expect(registration.statusName).toBe("FINALIZED");
+      expect(reassessment.statusName).toBe("FINALIZED");
+      expect(normalizeFinalizedReceipt(registration)).toEqual({
         consensusSucceeded: true,
         executionSucceeded: true,
       });
-      expect(extractReturnedListingId(receipt)).toBe(1);
+      expect(normalizeFinalizedReceipt(reassessment)).toEqual({
+        consensusSucceeded: true,
+        executionSucceeded: true,
+      });
+      expect(extractReturnedListingId(registration)).toBe(1);
+      expect(extractReturnedRevisionIndex(reassessment)).toBe(1);
+
+      const [total, listingRaw, count, firstRaw, secondRaw, eligible] = await Promise.all([
+        client.readContract({ address, functionName: "get_total_listings", args: [] }),
+        client.readContract({ address, functionName: "get_listing", args: [1n] }),
+        client.readContract({ address, functionName: "get_assessment_count", args: [1n] }),
+        client.readContract({ address, functionName: "get_assessment", args: [1n, 0n] }),
+        client.readContract({ address, functionName: "get_assessment", args: [1n, 1n] }),
+        client.readContract({ address, functionName: "get_marketplace_eligibility", args: [1n] }),
+      ]);
+      const liveListing = await validateListingRecord(JSON.parse(String(listingRaw)));
+      const first = await validateAssessmentRecord(JSON.parse(String(firstRaw)), 1, 0);
+      const second = await validateAssessmentRecord(JSON.parse(String(secondRaw)), 1, 1);
+      const bundle = validateListingBundleRecords(1, liveListing, [first, second], eligible);
+
+      expect(Number(total)).toBe(1);
+      expect(Number(count)).toBe(2);
+      expect(bundle.eligible).toBe(true);
+      expect(first.publisher_binding).toBe("CERTIFIED_OPERATION");
+      expect(second.publisher_binding).toBe("CLAIMED_SELLER");
+      expect(second.assessed_at).toBeGreaterThan(first.assessed_at);
+      expect(second.expires_at).toBeGreaterThan(first.expires_at);
     },
   );
 

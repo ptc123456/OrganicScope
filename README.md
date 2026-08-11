@@ -4,11 +4,14 @@ OrganicScope is a GenLayer dapp that checks whether an exact public organic prod
 
 It evaluates the relationship between two public records. It does not issue an organic certificate, inspect physical goods, or prove supply-chain custody.
 
-**Status:** steward-request remediation candidate. The replacement Studionet contract and updated live app will be published only after fresh exact-revision review and deployment. The previous frozen deployment does not implement the timestamp, expiry, or publisher-binding rules described below.
+**Status:** replacement Studionet contract deployed and live-tested; POST_DEPLOY_TEST review and updated web release remain pending. The previous frozen deployment is superseded.
 
 ## Verified links
 
-- Replacement Studionet contract: pending fresh PRE_DEPLOY approval and user-authorized deployment
+- [Replacement Studionet contract](https://explorer-studio.genlayer.com/address/0x2795257A0BF9B071577cb59d2F4d5fAc7E063d9c)
+- [Deployment transaction](https://explorer-studio.genlayer.com/tx/0x5c819a8a6b848444bdd8304ad84cbbf3bd2d93070041ea667610c192ed34614f)
+- [Timestamped registration](https://explorer-studio.genlayer.com/tx/0xd524e1736b6aa161c2dcae4172d934d04af1fe062fd2d2740f2165373275df17)
+- [Timestamp-renewing reassessment](https://explorer-studio.genlayer.com/tx/0xcdbaaea73355c454845a8786d7c4bfa91e87f19b6ac0c3a0c5cb5a09cadab11c)
 - Updated live app: pending replacement-contract integration and final review
 
 ## Trust problem
@@ -82,7 +85,7 @@ npm install
 npm run dev
 ```
 
-`.env.example` intentionally leaves the address empty until the reviewed replacement deployment exists. Wallet connection always opens a provider selector; the app never silently chooses the first injected provider.
+`.env.example` contains the verified replacement Studionet address. Wallet connection always opens a provider selector; the app never silently chooses the first injected provider.
 
 ## Tests and verification
 
@@ -92,7 +95,7 @@ npm run build
 npm ls --all
 ```
 
-Current candidate frontend result: 4 files, 64 tests passed, with one historical opt-in read-only live probe skipped. The probe still targets the superseded release and is not candidate approval evidence.
+Current candidate frontend result: 4 files, 64 tests passed, with one opt-in read-only live probe skipped. Enabling the probe verifies both replacement transactions and authoritative state without submitting a write; its focused result is 37 passed.
 
 Contract verification uses:
 
@@ -109,10 +112,11 @@ Current candidate contract result: 104 Direct Mode tests passed; lint and valida
 - Chain ID: `61999`
 - RPC: `https://studio.genlayer.com/api`
 - Explorer: `https://explorer-studio.genlayer.com`
-- Candidate classification: intentionally frozen; no upgrader; deployment wallet confirmed for the later authorized Studionet action
-- Replacement address and deployed-source parity: pending PRE_DEPLOY approval and deployment
+- Deployment classification: intentionally frozen; no upgrader; deployed from the authorized Studionet wallet
+- Replacement address: `0x2795257A0BF9B071577cb59d2F4d5fAc7E063d9c`
+- Deployed-source SHA-256: `90b48546ccddf5e9e37f82f870d007419eb91b7577c12444e548889f43c36de0`
 
-The candidate manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).
+The post-deployment manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MANIFEST.json), and replacement procedures are in [docs/RECOVERY.md](docs/RECOVERY.md).
 
 ## Security and trust boundaries
 
@@ -130,5 +134,5 @@ The candidate manifest is in [docs/DEPLOYMENT_MANIFEST.json](docs/DEPLOYMENT_MAN
 - A certification record does not prove that a physical item in a buyer's possession came from the certified operation.
 - Public pages may change, become inaccessible, or omit necessary scope or publisher-identity details; those cases cannot become `SUPPORTED_BY_RECORD`.
 - An outage that prevents validators from agreeing on an `UNRESOLVED` revision may leave the prior assessment stored, but it cannot remain eligible beyond its fixed seven-day expiry.
-- Replacement Studionet consensus latency is not claimed before POST_DEPLOY_TEST.
+- Replacement registration and reassessment each reached finalized majority agreement and successful leader execution; latency remains dependent on Studionet consensus conditions.
 - The contract is intentionally frozen. A defect requires a new deployment, updated frontend configuration, source-parity proof, live tests, and fresh review.
