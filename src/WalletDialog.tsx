@@ -67,7 +67,9 @@ export function WalletDialog({ open, onClose, onConnected }: WalletDialogProps) 
         <div className="wallet-list">
           {providers.map((choice) => (
             <button key={choice.id} type="button" className="wallet-choice" disabled={Boolean(pendingId)} onClick={() => connect(choice)}>
-              {choice.icon?.startsWith("data:image/") ? <img src={choice.icon} alt="" /> : <span className="wallet-mark" aria-hidden="true">W</span>}
+              {choice.icon?.startsWith("data:image/") || choice.name === "MetaMask"
+                ? <img src={choice.icon?.startsWith("data:image/") ? choice.icon : "/metamask-icon.png"} alt="" />
+                : <span className="wallet-mark" aria-hidden="true">W</span>}
               <span><strong>{choice.name}</strong><small>{choice.rdns ?? "Injected browser provider"}</small></span>
               <span aria-hidden="true">→</span>
             </button>
