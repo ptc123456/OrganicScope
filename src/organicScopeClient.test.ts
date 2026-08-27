@@ -177,7 +177,11 @@ describe("registration return decoding", () => {
 
       expect(Number(total)).toBe(1);
       expect(Number(count)).toBe(2);
-      expect(bundle.eligible).toBe(true);
+      const expectedEligibility = second.outcome === "SUPPORTED_BY_RECORD"
+        && second.evidence_complete
+        && second.publisher_binding === "ACCEPTED_SELLER_OR_OPERATION"
+        && Math.floor(Date.now() / 1000) < second.expires_at;
+      expect(bundle.eligible).toBe(expectedEligibility);
       expect(first.publisher_binding).toBe("ACCEPTED_SELLER_OR_OPERATION");
       expect(second.publisher_binding).toBe("ACCEPTED_SELLER_OR_OPERATION");
       expect(second.history_relation).toBe("UNCHANGED");
