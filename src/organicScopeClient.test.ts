@@ -141,7 +141,7 @@ describe("registration return decoding", () => {
     async () => {
       const client = createClient({ chain: studionet });
       const address = "0x5a6d96C9eb13Be7CBf872801ecDb76FeEaDbdDFB" as const;
-      const [registration, reassessment, currentReassessment, secondRegistration] = await Promise.all([
+      const [registration, reassessment, currentReassessment, secondRegistration, finalReassessment] = await Promise.all([
         client.getTransaction({
           hash: "0x1a4b2c57cdbb2c442bdb2ce769dbd57213f149fe5d38c0ca74a88e87874f5fe0" as Hash,
         }),
@@ -154,11 +154,15 @@ describe("registration return decoding", () => {
         client.getTransaction({
           hash: "0x54d10132d2edc51b37f3dc0583dcf890d0c8c328989cb8516a579f1d9c019a5c" as Hash,
         }),
+        client.getTransaction({
+          hash: "0xc1a95211450c60a9d8f2f3028f78e8512d91b5236e83c5029ae09da8be133b42" as Hash,
+        }),
       ]);
       expect(registration.statusName).toBe("FINALIZED");
       expect(reassessment.statusName).toBe("FINALIZED");
       expect(currentReassessment.statusName).toBe("FINALIZED");
       expect(secondRegistration.statusName).toBe("FINALIZED");
+      expect(finalReassessment.statusName).toBe("FINALIZED");
       expect(normalizeFinalizedReceipt(registration)).toEqual({
         consensusSucceeded: true,
         executionSucceeded: true,
@@ -175,12 +179,17 @@ describe("registration return decoding", () => {
         consensusSucceeded: true,
         executionSucceeded: true,
       });
+      expect(normalizeFinalizedReceipt(finalReassessment)).toEqual({
+        consensusSucceeded: true,
+        executionSucceeded: true,
+      });
       expect(extractReturnedListingId(registration)).toBe(1);
       expect(extractReturnedRevisionIndex(reassessment)).toBe(1);
       expect(extractReturnedRevisionIndex(currentReassessment)).toBe(2);
       expect(extractReturnedListingId(secondRegistration)).toBe(2);
+      expect(extractReturnedRevisionIndex(finalReassessment)).toBe(1);
 
-      const [total, listingRaw, count, firstRaw, secondRaw, thirdRaw, eligible, secondListingRaw, secondCount, secondInitialRaw, secondEligible] = await Promise.all([
+      const [total, listingRaw, count, firstRaw, secondRaw, thirdRaw, eligible, secondListingRaw, secondCount, secondInitialRaw, secondCurrentRaw, secondEligible] = await Promise.all([
         client.readContract({ address, functionName: "get_total_listings", args: [] }),
         client.readContract({ address, functionName: "get_listing", args: [1n] }),
         client.readContract({ address, functionName: "get_assessment_count", args: [1n] }),
@@ -191,6 +200,7 @@ describe("registration return decoding", () => {
         client.readContract({ address, functionName: "get_listing", args: [2n] }),
         client.readContract({ address, functionName: "get_assessment_count", args: [2n] }),
         client.readContract({ address, functionName: "get_assessment", args: [2n, 0n] }),
+        client.readContract({ address, functionName: "get_assessment", args: [2n, 1n] }),
         client.readContract({ address, functionName: "get_marketplace_eligibility", args: [2n] }),
       ]);
       const liveListing = await validateListingRecord(JSON.parse(String(listingRaw)));
@@ -200,11 +210,12 @@ describe("registration return decoding", () => {
       const bundle = validateListingBundleRecords(1, liveListing, [first, second, third], eligible);
       const secondListing = await validateListingRecord(JSON.parse(String(secondListingRaw)));
       const secondInitial = await validateAssessmentRecord(JSON.parse(String(secondInitialRaw)), 2, 0);
-      const secondBundle = validateListingBundleRecords(2, secondListing, [secondInitial], secondEligible);
+      const secondCurrent = await validateAssessmentRecord(JSON.parse(String(secondCurrentRaw)), 2, 1);
+      const secondBundle = validateListingBundleRecords(2, secondListing, [secondInitial, secondCurrent], secondEligible);
 
       expect(Number(total)).toBe(2);
       expect(Number(count)).toBe(3);
-      expect(Number(secondCount)).toBe(1);
+      expect(Number(secondCount)).toBe(2);
       const expectedEligibility = third.outcome === "SUPPORTED_BY_RECORD"
         && third.evidence_complete
         && third.publisher_binding === "ACCEPTED_SELLER_OR_OPERATION"
@@ -216,7 +227,9 @@ describe("registration return decoding", () => {
       expect(third.decision_fingerprint).toBe(first.decision_fingerprint);
       expect(third.assessed_at).toBeGreaterThan(second.assessed_at);
       expect(third.expires_at).toBeGreaterThan(second.expires_at);
-      expect(secondBundle.current.history_relation).toBe("INITIAL");
+      expect(secondBundle.current.history_relation).toBe("UNCHANGED");
+      expect(secondBundle.current.decision_fingerprint).toBe(secondInitial.decision_fingerprint);
+      expect(secondBundle.current.assessed_at).toBeGreaterThan(secondInitial.assessed_at);
       expect(secondBundle.eligible).toBe(true);
     },
     30_000,
